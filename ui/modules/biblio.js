@@ -205,10 +205,7 @@ BK.module('biblio', function (page) {
     audio: new Audio(), id: null, urls: {}, nom: {}, srcs: {},
     // ce qu'on écoute : l'export principal (ce PC ou Drive), sinon le plus récent du Drive
     async source(m) {                                  // l'export ★ de la fiche : le même partout dans le logiciel
-      const exps = BK.inv.exportsDe(m, B.fichiers, B.morceaux);
-      const princ = exps.find(x => x.chemin === m.exportPrincipal) || exps[0];
-      if (princ) return princ.drive ? { drive: princ.driveId, nom: princ.nom } : { chemin: princ.chemin, nom: princ.nom };
-      return BK.sonDuMorceau(m, B.morceaux);
+      return BK.sonDuMorceau(m, B.morceaux);         // (un export rangé sur un autre PC → sa copie du Drive, pour le téléphone aussi)
     },
     async octets(src) { return src.drive ? BK.drive.telecharger(src.drive) : BK.fichier.lireOctets(src.chemin); },
     async jouer(m, src, neuf) {
@@ -218,7 +215,7 @@ BK.module('biblio', function (page) {
       try {
         src = src || await lecteur.source(m);
         if (!src) { lecteur.id = null; lecteur.maj(); return msg('Aucun export à écouter : ajoute-le dans la fiche'); }
-        if (!BK.estExe && src.chemin) { lecteur.id = null; lecteur.maj(); return msg('Disponible dans le logiciel installé'); }
+        if (src.chemin && (!BK.estExe || window.BK_MOBILE || src.ici === false)) { lecteur.id = null; lecteur.maj(); return msg('Cet export est seulement sur ' + (src.ici === false ? 'un autre PC' : 'un PC') + ' : mets-le aussi sur le Drive pour l\'écouter ici'); }
         const cle = m.id + '|' + (src.drive || src.chemin);
         if (!lecteur.urls[cle]) { msg('Chargement de ' + src.nom + '…'); lecteur.urls[cle] = URL.createObjectURL(new Blob([await lecteur.octets(src)])); }
         lecteur.urls[m.id] = lecteur.urls[cle]; lecteur.nom[m.id] = src.nom; lecteur.srcs[m.id] = src;

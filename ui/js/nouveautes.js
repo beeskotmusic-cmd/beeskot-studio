@@ -3,6 +3,9 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.164', titre: 'Téléphone : les morceaux se chargent', l: [
+    ['🎵', 'Téléphone : un morceau dont l\'export ★ est rangé sur un PC (ex. One Point Perspective, Mother) se joue maintenant depuis sa copie sur le Drive (même nom de fichier, sinon le meilleur export du Drive). Pareil sur un autre PC que celui qui a le fichier.'],
+  ] },
   { v: '0.9.163', titre: 'Reels : les reels finis (Edited) et l\'ordre des cartes', l: [
     ['🎬', 'Reels › Suivi : nouvelle section « Edited » (entre En cours et Tous) pour les reels finis. « + Reel fini » ouvre la fenêtre Médias (Drive ou ce PC).'],
     ['▶', 'Edited : un clic sur une carte = la vidéo en plein écran, et elle joue. ← → : le reel d\'à côté · Espace : pause · Échap : fermer. ↗ sur la carte : l\'ouvrir dans le Drive (lecteur de Google).'],

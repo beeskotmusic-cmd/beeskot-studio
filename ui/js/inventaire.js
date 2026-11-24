@@ -89,14 +89,20 @@ BK.sonDuMorceau = async function (m, morceaux) {
   const ms = morceaux || await BK.db.liste('morceaux');
   const exps = BK.inv.exportsDe(m, await BK.inv.tous(), ms);
   const princ = exps.find(x => x.chemin === m.exportPrincipal) || exps[0];
-  if (princ) return princ.drive ? { drive: princ.driveId, nom: princ.nom, princ: true }
-    : { chemin: princ.chemin, nom: princ.nom, ici: princ.ici, princ: true };
-  if (!BK.drive || !BK.drive.relie()) return null;
-  // rien d'indiqué dans la fiche : on prend le meilleur export du Drive (CL d'abord)
+  if (princ && princ.drive) return { drive: princ.driveId, nom: princ.nom, princ: true };
+  // un fichier sur un PC : on ne peut le lire que sur CE PC-là (logiciel installé). Ailleurs (téléphone, autre PC)
+  // on prend sa copie sur le Drive (même nom), sinon le meilleur export du Drive.
+  const surCePc = princ && princ.ici && BK.estExe && !window.BK_MOBILE;
+  if (surCePc) return { chemin: princ.chemin, nom: princ.nom, ici: true, princ: true };
+  if (!BK.drive || !BK.drive.relie()) return princ ? { chemin: princ.chemin, nom: princ.nom, ici: princ.ici, princ: true } : null;
   await BK.dossiers.assurer();
   const l = BK.trierStems(await BK.dossiers.duMorceau(m, ms))
-    .filter(f => !f.groupe && /\.(wav|mp3|aiff?|flac)$/i.test(f.name) && !/tournage/i.test(f.name));
+    .filter(f => !f.groupe && /\.(wav|mp3|aiff?|flac|m4a)$/i.test(f.name) && !/tournage/i.test(f.name));
+  const sansExt = n => String(n || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').trim();
+  const meme = princ && (l.find(f => f.name.toLowerCase() === String(princ.nom || '').toLowerCase()) || l.find(f => sansExt(f.name) === sansExt(princ.nom)));
+  if (meme) return { drive: meme.id, nom: meme.name, princ: true };
+  // rien d'indiqué dans la fiche (ou pas de copie sur le Drive) : le meilleur export du Drive (CL d'abord)
   const rang = f => ({ cl: 0, recording: 1, ableton: 2 }[f.role] ?? 3);
   const f = l.sort((a, b) => rang(a) - rang(b) || (b.modifiedTime || '').localeCompare(a.modifiedTime || ''))[0];
-  return f ? { drive: f.id, nom: f.name } : null;
+  return f ? { drive: f.id, nom: f.name } : princ ? { chemin: princ.chemin, nom: princ.nom, ici: princ.ici, princ: true } : null;
 };
