@@ -3,6 +3,11 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.166', titre: 'Reels : clic droit sur une carte', l: [
+    ['🎬', 'Reels › Suivi : clic droit sur une carte = les actions importantes : ouvrir la fiche, lire ou ajouter la vidéo finie, ouvrir dans le Drive, délier, changer l\'image, supprimer le reel.'],
+    ['✕', 'Supprimer un reel : clic droit → « Supprimer le reel » (confirmation ; Ctrl+Z le ramène ; sa vidéo reste dans le Drive).'],
+    ['📱', 'Téléphone : appui long sur une carte = le même menu.'],
+  ] },
   { v: '0.9.165', titre: 'Reels : la vidéo finie est reliée à son reel', l: [
     ['🔗', 'Reels › Edited : « + Reel fini » demande « C\'est quel reel ? ». La vidéo se relie à la carte du reel (même nom, même morceau, mêmes étapes) ; « Monté » se coche tout seul.'],
     ['🎬', 'Un reel relié quitte « En cours » et passe dans « Edited ». Les boutons : Edited, En cours, Tous, Publiés.'],
@@ -830,10 +835,12 @@ BK.TUTO = [
       ['Envoyer dans Tournages', 'Bouton « Envoyer dans Tournages » : le reel arrive dans Tournages (Reels sans tournage) avec toutes ses infos. Glisse-le ensuite dans la bonne journée. Ce que tu changes ensuite dans la fiche suit dans Tournages.'],
       ['Changer l\'image du poster', '🖼 sur le poster → la fenêtre Médias s\'ouvre sur le morceau → choisis l\'image. ↺ revient à l\'image automatique.'],
       ['Prévoir la sortie', 'Sortie prévue : tape une période (« début novembre ») ou clique 📅 pour une date. Une date va toute seule dans le Calendrier.'],
+      ['Supprimer un reel', 'Clic droit sur sa carte → « Supprimer le reel » → Oui. (Ou : ouvre la fiche, puis ✕ en haut à droite.) Rien n\'est perdu : Ctrl+Z le ramène, et sa vidéo finie reste dans le Drive.'],
+      ['Aller plus vite : le clic droit', 'Clic droit sur une carte : ouvrir la fiche, lire la vidéo finie (ou l\'ajouter), l\'ouvrir dans le Drive, la délier, changer l\'image, supprimer le reel. Sur une vidéo en attente (pointillés) : lire, relier à un reel, retirer.'],
       ['Changer l\'ordre des cartes', 'Sur PC : attrape une carte et glisse-la sur une autre. Un trait montre où elle va se poser (avant ou après). L\'ordre est enregistré pour tout le groupe ; un nouveau reel arrive en premier.'],
       ['Ajouter un reel fini', 'Bouton « Edited » → « + Reel fini » : la fenêtre Médias s\'ouvre. Choisis la vidéo dans le Drive, ou « Ce PC… » (elle est alors envoyée dans le dossier REELS du Drive). Puis « C\'est quel reel ? » : clique le reel (ou « + Nouveau reel », ou « Plus tard »). Le reel passe de « En cours » à « Edited », et « Monté » se coche.'],
       ['Ajouter la vidéo depuis la fiche', 'Ouvre le reel → en bas, « Vidéo finie » → « + Vidéo finie ». « Délier » la détache : le reel revient dans En cours, la vidéo reste dans Edited (à relier).'],
-      ['Regarder un reel fini', 'Dans « Edited », clique la carte : la vidéo se charge puis joue en plein écran. ← → pour le reel d\'à côté, Espace pour la pause, Échap pour fermer. ✎ sur la carte ouvre la fiche. Fichier lourd ou qui ne joue pas : ↗ l\'ouvre dans le Drive (lecteur de Google).'],
+      ['Regarder un reel fini', 'Dans « Edited », clique la carte : la vidéo se charge puis joue en plein écran. ← → pour le reel d\'à côté, Espace pour la pause, Échap pour fermer. 📄 sur la carte ouvre la fiche. Fichier lourd ou qui ne joue pas : ↗ l\'ouvre dans le Drive (lecteur de Google).'],
       ['Relier une vidéo en attente', 'Une carte en pointillés dans « Edited » = une vidéo pas encore reliée. « Relier à un reel » → choisis le reel. ✕ la retire de Edited (elle reste dans le Drive).'] ],
     astuces: [ 'Chaque étape cochée (Idée, Audio, Tourné, Monté, Publié) va dans la To-do de la personne.', 'Edited lit les vidéos en H.264 (.mp4 ou .mov). Une vidéo lourde met quelques secondes à se charger (une barre montre l\'avancement).', 'Un reel « Publié » s\'allume, et sa fiche devient « Statistiques » : colle le lien TikTok et le lien Instagram, puis « ↻ Actualiser les stats » (vues, j\'aime, commentaires, partages ; les commentaires écrits d\'Instagram). Il faut d\'abord relier TikTok et Instagram (⚙ Relier) avec les applis validées chez Meta et TikTok.' ] },
   { o: 'Calendrier', ic: '📅', quoi: 'Les rendez-vous du groupe (tournages, shootings, enregistrements, sorties…), les tâches avec une date, et les dates que Miette a repérées sur Discord et dans les mails.',
