@@ -3,8 +3,9 @@
 // Une carte par reel : le morceau, le passage audio (Reels Audio), le jour de
 // tournage (fiche Tournages : heure, lieu, moodboard, tenues), les médias
 // étiquetés, et où on en est. Tout est rangé dans le Drive (collection « reels »).
-// « Edited » : les reels FINIS (la vidéo montée, dans le Drive). Une fiche légère par vidéo
-// (collection « reelsfinis » : seulement son adresse dans le Drive, jamais la vidéo elle-même).
+// « Edited » : les reels FINIS. La vidéo montée (dans le Drive) est RELIÉE à son reel : r.fini = { fid, nom, mime, taille, duree }
+// (seulement son adresse dans le Drive, jamais la vidéo elle-même). Un reel relié quitte « En cours » et passe dans « Edited ».
+// Une vidéo pas encore reliée attend dans la collection « reelsfinis » (carte « à relier »).
 // L'ordre des cartes (glisser-déposer) : une seule petite fiche partagée (config « ordre-reels »).
 // =====================================================================
 (() => {
@@ -29,7 +30,7 @@ BK.module('suivi', function (page) {
     <div class="cols">
       <section class="pane vit">
         <div class="ligne-titre">
-          <div class="seg" id="suFiltre"><button data-f="encours">En cours</button><button data-f="edited" title="Les reels finis (la vidéo montée)">Edited</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
+          <div class="seg" id="suFiltre"><button data-f="edited" title="Les reels finis (la vidéo montée)">Edited</button><button data-f="encours">En cours</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
           <button class="btn sm pri hidden" id="suFini" style="margin-left:auto" title="Ajoute une vidéo finie : la fenêtre Médias s'ouvre (Drive ou ce PC)">+ Reel fini</button>
           <button class="btn sm miette-aide" id="suMiette" style="margin-left:auto" title="Miette relit Discord et crée une carte pour chaque reel dont vous avez parlé (en vert : à valider)">Chercher les reels</button>
           <button class="btn sm" id="suImport" title="Crée une carte pour chaque reel des fiches de tournage">📋 Depuis les tournages</button>
@@ -99,10 +100,11 @@ BK.module('suivi', function (page) {
     const choisi = R.ouvert === r.id;
     const img = imageDe(r);
     const pas = r.passage || (a && a.duree ? { debut: a.debut || 0, fin: (a.debut || 0) + a.duree } : null);
-    return `<button class="su-aff${choisi ? ' on' : ''}${r.miette ? ' mi-prop' : ''}${r.statut === 'publie' ? ' sorti' : ''}" data-ouv="${r.id}" data-id="${r.id}"
-        ${BK.img.bg(img)} data-mdimg="${(md.find(f => /^image\//.test(f.mimeType || '')) || {}).id || ''}" data-vid="${(md.find(f => /^video\//.test(f.mimeType || '')) || {}).id || ''}"
-        title="${esc(r.titre || 'Reel')}">
-      ${img ? '' : '<span class="su-aff-vide">🎬</span>'}
+    const fini = r.fini && r.fini.fid, joue = fini && R.filtre === 'edited';     // relié à sa vidéo finie ; dans Edited, un clic sur la carte la joue (la fiche : ✎)
+    return `<button class="su-aff${choisi ? ' on' : ''}${r.miette ? ' mi-prop' : ''}${r.statut === 'publie' ? ' sorti' : ''}${joue ? ' su-fini' : ''}" ${joue ? 'data-joue' : 'data-ouv'}="${r.id}" data-id="${r.id}" data-ord="l"
+        ${fini ? `data-fid="${esc(r.fini.fid)}" data-secours="${esc(img)}"` : BK.img.bg(img) + ` data-mdimg="${(md.find(f => /^image\//.test(f.mimeType || '')) || {}).id || ''}" data-vid="${(md.find(f => /^video\//.test(f.mimeType || '')) || {}).id || ''}"`}
+        title="${esc(r.titre || 'Reel')}${joue ? ' · clic : lire en plein écran' : ''}">
+      ${img && !fini ? '' : '<span class="su-aff-vide">🎬</span>'}${joue ? '<span class="su-fini-play">▶</span>' : ''}
       <span class="su-aff-jauge"><i style="width:${Math.round((i + 1) / ETAPES.length * 100)}%"></i></span>
       <span class="su-aff-bas">
         <span class="su-aff-type">${esc(r.type || 'Reel')}</span>
@@ -111,7 +113,8 @@ BK.module('suivi', function (page) {
         <span class="su-aff-pas">${ETAPES.map((e, k) => `<i class="${k <= i ? 'faite' : ''}"></i>`).join('')}<em>${esc(ETAPES[Math.max(0, i)].nom)}</em></span>
       </span>
       ${pas ? '<span class="su-aff-son">♪</span>' : ''}
-      <span class="su-aff-outils">${r.miette ? `<span class="mi-val" data-reval="${r.id}" title="Trouvé par Miette sur Discord${r.pourquoi ? ' : « ' + esc(r.pourquoi) + ' »' : ''} — c'est bon ?">✓</span>` : ''}<span class="su-aff-o" data-affiche="${r.id}" title="Changer l'image">🖼</span>${r.affiche ? `<span class="su-aff-o" data-imgx="${r.id}" title="Revenir à l'image automatique (moodboard)">↺</span>` : ''}</span>
+      <span class="su-aff-outils">${r.miette ? `<span class="mi-val" data-reval="${r.id}" title="Trouvé par Miette sur Discord${r.pourquoi ? ' : « ' + esc(r.pourquoi) + ' »' : ''} — c'est bon ?">✓</span>` : ''}${fini ? (joue ? `<span class="su-aff-o" data-ouv="${r.id}" title="Ouvrir la fiche du reel">✎</span>` : `<span class="su-aff-o" data-joue="${r.id}" title="Lire la vidéo finie en plein écran">▶</span>`) + `<span class="su-aff-o" data-fdr="${r.id}" title="Ouvrir dans le Drive (le lecteur de Google)">↗</span>`
+        : `<span class="su-aff-o" data-affiche="${r.id}" title="Changer l'image">🖼</span>${r.affiche ? `<span class="su-aff-o" data-imgx="${r.id}" title="Revenir à l'image automatique (moodboard)">↺</span>` : ''}`}</span>
       ${r.sortie ? `<span class="su-aff-date sortie" title="Sortie prévue">🚀 ${esc(date(r.sortie))}</span>` : t && t.date ? `<span class="su-aff-date" title="Tournage">${esc(date(t.date))}</span>` : ''}
     </button>`;
   }
@@ -150,9 +153,16 @@ BK.module('suivi', function (page) {
         <label><span class="eng">🚀 Sortie prévue</span><span class="su-sortie-l"><input class="fld" data-sortie="${r.id}" value="${esc(r.sortie || '')}" placeholder="une date ou « début novembre »"><button class="btn xs" data-cal="${r.id}" title="Choisir une date">📅</button><input type="date" data-cald="${r.id}" hidden></span>
           <span class="nt">${/^\d{4}-\d{2}-\d{2}$/.test(r.sortie || '') ? (r.evenement ? '✓ dans le Calendrier' : '') : r.sortie ? 'période : pas dans le Calendrier' : ''}</span></label>
       </div>
+      ${ligneFini(r)}
       <div class="su-pied">${t ? `<span class="nt">🎬 Dans Tournages${tp ? ' · ' + esc(tp.titre || 'Tournage') : ' · pas encore dans une journée'}${t.fini ? ' · ✓ tourné' : ''}</span><button class="btn sm pri" data-to="${r.id}">🎬 Voir dans Tournages</button>`
         : `<button class="btn sm pri" data-envt="${r.id}" title="Crée le reel dans Tournages avec ces infos (tu pourras le glisser dans la bonne journée)">🎬 Envoyer dans Tournages</button>`}</div>
     </div>`;
+  }
+
+  function ligneFini(r) {
+    return `<div class="su-vfinie"><span class="eng">🎬 Vidéo finie</span>${r.fini && r.fini.fid
+      ? `<span class="nt">${esc(r.fini.nom || '')}</span><button class="btn xs" data-joue="${r.id}" title="Lire en plein écran">▶ Lire</button><button class="btn xs" data-fdr="${r.id}" title="Ouvrir dans le Drive (le lecteur de Google)">↗ Drive</button><button class="btn xs" data-delier="${r.id}" title="La vidéo n'est plus reliée à ce reel (elle reste dans le Drive, et dans Edited « à relier »)">Délier</button>`
+      : `<span class="nt">Pas encore.</span><button class="btn xs" data-finir="${r.id}" title="Choisis la vidéo montée dans Médias : ce reel passe dans Edited">+ Vidéo finie</button>`}</div>`;
   }
 
   // ---------- un reel SORTI : sa page devient « Statistiques » (liens TikTok / Instagram, chiffres, commentaires) ----------
@@ -173,6 +183,7 @@ BK.module('suivi', function (page) {
         <div class="su-etapes">${ETAPES.map((e, k) => `<button class="su-e${k <= i ? ' ok' : ''}${k === i ? ' on' : ''}" data-st="${r.id}|${e.k}" title="${e.nom}">${e.ic}</button>`).join('')}</div>
         <button class="btn xs" data-ouv="${r.id}" title="Replier">▾ Fermer</button></div>
       <div class="su-st">${bloc('tiktok', 'TikTok', L.tiktok)}${bloc('insta', 'Instagram', L.insta)}</div>
+      ${ligneFini(r)}
       <div class="su-pied"><span class="nt" id="suApi">${BK.reseaux && BK.reseaux.relie() ? '' : 'Les chiffres arrivent tout seuls une fois TikTok et Instagram reliés (⚙ Relier).'}</span>
         <button class="btn sm" data-relier="1">⚙ Relier TikTok / Instagram</button><button class="btn sm pri" data-stats="${r.id}">↻ Actualiser les stats</button></div>
       ${comms.length ? `<div class="box"><span class="lb">Commentaires Instagram (${comms.length})</span><div class="su-comms">${comms.map(c => `<div class="su-comm"><b>${esc(c.qui)}</b> ${esc(c.texte)}<span class="nt">${esc(new Date(c.t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }))}</span></div>`).join('')}</div></div>` : ''}
@@ -180,18 +191,19 @@ BK.module('suivi', function (page) {
   }
   function rendre() {
     $$('#suFiltre button').forEach(b => b.classList.toggle('on', b.dataset.f === R.filtre));
-    const fin = R.filtre === 'edited';
+    const fin = R.filtre === 'edited', relie = r => !!(r.fini && r.fini.fid);
     $('#suFini').classList.toggle('hidden', !fin); $('#suMiette').classList.toggle('hidden', fin); $('#suImport').classList.toggle('hidden', fin);
-    const l = fin ? [] : ranger(R.l.filter(r => R.filtre === 'tout' || (R.filtre === 'publie' ? r.statut === 'publie' : r.statut !== 'publie')), R.ordre.l);
-    $('#suNb').textContent = String(R.l.filter(r => r.statut !== 'publie').length).padStart(2, '0');
+    // En cours : pas encore de vidéo finie · Edited : la vidéo finie est reliée (et les vidéos « à relier ») · Publiés : sortis · Tous : tous les reels
+    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : fin ? relie(r) && r.statut !== 'publie' : r.statut !== 'publie' && !relie(r);
+    const l = ranger(R.l.filter(dans), R.ordre.l), seules = fin ? finisTries() : [];
+    $('#suNb').textContent = String(R.l.filter(r => r.statut !== 'publie' && !relie(r)).length).padStart(2, '0');
     $('#suPub').textContent = String(R.l.filter(r => r.statut === 'publie').length).padStart(2, '0');
-    if (fin) return rendreFinis();
     if (R.ouvert && !l.some(r => r.id === R.ouvert)) R.ouvert = null;
     const choisi = l.find(r => r.id === R.ouvert);
-    $('#suListe').innerHTML = l.length
-      ? `<div class="su-affs">${l.map(affiche).join('')}</div>${choisi ? carte(choisi) : ''}`
-      : `<span class="nt" style="padding:20px">${R.filtre === 'publie' ? 'Aucun reel publié pour l\'instant.' : 'Aucun reel. Crée-en un à droite, ou reprends ceux des fiches de tournage.'}</span>`;
-    brancher(); lectureForm();
+    $('#suListe').innerHTML = l.length || seules.length
+      ? `<div class="su-affs">${seules.map(afficheFini).join('')}${l.map(affiche).join('')}</div>${choisi ? carte(choisi) : ''}`
+      : `<span class="nt" style="padding:20px">${fin ? 'Aucun reel fini pour l\'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC), puis dis de quel reel il s\'agit.' : R.filtre === 'publie' ? 'Aucun reel publié pour l\'instant.' : 'Aucun reel. Crée-en un à droite, ou reprends ceux des fiches de tournage.'}</span>`;
+    brancher(); brancherFinis(); lectureForm();
   }
 
   // ---------- L'ORDRE des cartes : celui qu'on a choisi en glissant ; ce qui est nouveau (pas encore rangé) passe devant ----------
@@ -200,18 +212,19 @@ BK.module('suivi', function (page) {
     return [...l].sort((a, b) => p(a) - p(b) || (b.maj || '').localeCompare(a.maj || ''));
   }
   // glisser une carte sur une autre : elle se pose juste avant (moitié gauche) ou juste après (moitié droite). Sur PC seulement.
-  function brancherOrdre(z, quoi) {
+  function brancherOrdre(z) {
     if (window.BK_MOBILE) return;
     const net = () => $$('.su-aff.depot-av,.su-aff.depot-ap', z).forEach(x => x.classList.remove('depot-av', 'depot-ap'));
-    $$('.su-aff[data-id]', z).forEach(b => { b.draggable = true;
-      b.addEventListener('dragstart', e => { R.tire = b.dataset.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/bk-reel', b.dataset.id); } catch (er) {}
+    const ok = b => R.tire && R.tire.id !== b.dataset.id && R.tire.quoi === b.dataset.ord;
+    $$('.su-aff[data-id][data-ord]', z).forEach(b => { b.draggable = true;
+      b.addEventListener('dragstart', e => { R.tire = { id: b.dataset.id, quoi: b.dataset.ord }; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/bk-reel', b.dataset.id); } catch (er) {}
         b._dessus = false; const v = b.querySelector('video'); if (v) { v.pause(); v.remove(); } setTimeout(() => b.classList.add('tire'), 0); });
       b.addEventListener('dragend', () => { R.tire = null; b.classList.remove('tire'); net(); });
-      b.addEventListener('dragover', e => { if (!R.tire || R.tire === b.dataset.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      b.addEventListener('dragover', e => { if (!ok(b)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
         const r = b.getBoundingClientRect(), apres = e.clientX > r.left + r.width / 2;
         if (!b.classList.contains(apres ? 'depot-ap' : 'depot-av')) { net(); b.classList.add(apres ? 'depot-ap' : 'depot-av'); } });
-      b.addEventListener('drop', e => { if (!R.tire || R.tire === b.dataset.id) return; e.preventDefault(); e.stopPropagation();
-        const apres = b.classList.contains('depot-ap'), id = R.tire; R.tire = null; net(); deplacer(quoi, id, b.dataset.id, apres); });
+      b.addEventListener('drop', e => { if (!ok(b)) return; e.preventDefault(); e.stopPropagation();
+        const apres = b.classList.contains('depot-ap'), t = R.tire; R.tire = null; net(); deplacer(t.quoi, t.id, b.dataset.id, apres); });
     });
   }
   async function deplacer(quoi, id, cible, apres) {
@@ -223,37 +236,77 @@ BK.module('suivi', function (page) {
     catch (e) { R.ordre[quoi] = avant; rendre(); msg('Ordre pas enregistré (Drive injoignable)'); }
   }
 
-  // ---------- EDITED : les reels finis. Une carte par vidéo (vignette du Drive) ; un clic = plein écran, et ça joue ----------
+  // ---------- EDITED : les reels finis. La vidéo est reliée à son reel (r.fini) ; un clic sur la carte = plein écran, et ça joue ----------
+  // (une vidéo ajoutée sans dire de quel reel il s'agit attend ici, en carte « à relier »)
   const finisTries = () => ranger(R.finis, R.ordre.e);
   const lienDrive = x => 'https://drive.google.com/file/d/' + encodeURIComponent(x.fid) + '/view';
-  const nomFini = x => String(x.nom || 'Reel').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const nomFini = x => x.titre || String(x.nom || 'Reel').replace(/\.[a-z0-9]{2,4}$/i, '');
   const dureeFini = x => x.duree ? Math.floor(x.duree / 60) + ':' + String(Math.round(x.duree % 60)).padStart(2, '0') : '';
   const poidsFini = x => x.taille ? (x.taille >= 1e9 ? (x.taille / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(x.taille / 1e6)) + ' Mo') : '';
+  const sansVideo = () => ranger(R.l.filter(r => !(r.fini && r.fini.fid)), R.ordre.l);
   function afficheFini(x) {
-    return `<button class="su-aff su-fini" data-fini="${x.id}" data-id="${x.id}" title="${esc(x.nom || 'Reel fini')} · clic : lire en plein écran">
+    return `<button class="su-aff su-fini su-seule" data-fini="${x.id}" data-id="${x.id}" data-ord="e" data-fid="${esc(x.fid)}" title="${esc(x.nom || 'Reel fini')} · pas encore reliée à un reel · clic : lire en plein écran">
       <span class="su-aff-vide">🎬</span>
       <span class="su-fini-play">▶</span>
       <span class="su-aff-bas">
         <span class="su-aff-type">Edited</span>
         <span class="su-aff-t">${esc(nomFini(x))}</span>
         <span class="su-fini-info">${esc([dureeFini(x), poidsFini(x)].filter(Boolean).join(' · '))}</span>
+        <span class="btn xs su-relier" data-relier-f="${x.id}" title="Dis de quel reel il s'agit : la vidéo se relie à sa carte">🔗 Relier à un reel</span>
       </span>
       <span class="su-aff-outils"><span class="su-aff-o" data-fd="${x.id}" title="Ouvrir dans le Drive (le lecteur de Google : démarre tout de suite, lit tous les formats)">↗</span><span class="su-aff-o" data-fx="${x.id}" title="Retirer de Edited (la vidéo reste dans le Drive)">✕</span></span>
     </button>`;
   }
-  function rendreFinis() {
-    const z = $('#suListe'), l = finisTries();
-    z.innerHTML = l.length ? `<div class="su-affs">${l.map(afficheFini).join('')}</div>`
-      : `<span class="nt" style="padding:20px">Aucun reel fini pour l'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC).</span>`;
-    $$('[data-fini]', z).forEach(b => b.onclick = e => { if (e.target.closest('[data-fx],[data-fd]')) return; lireFini(b.dataset.fini); });
+  // « C'est quel reel ? » → { r } (un reel sans vidéo) · { neuf: true } · { tard: true } (à relier plus tard) · null (annulé)
+  function quelReel(nomVideo, { tard = true } = {}) {
+    return new Promise(ok => { const l = sansVideo(), v = document.createElement('div'); v.className = 'voile'; let rendu = false;
+      v.innerHTML = `<div class="stopbox su-quel"><button class="btn xs rt-x" data-q="x" title="Annuler">✕</button><span class="dymo" style="align-self:center">C'est quel reel ?</span>
+        <span class="nt su-quel-n">${esc(nomVideo)}</span>
+        <div class="su-quel-l">${l.map(r => { const m = morceauDe(r); return `<button class="btn sm" data-q="r:${r.id}"><b>${esc(nomCourt(r))}</b>${m ? `<span class="nt">${esc(m.nom)}</span>` : ''}</button>`; }).join('') || '<span class="nt">Aucun reel sans vidéo pour l\'instant.</span>'}</div>
+        <div class="stopbox-btns">${tard ? '<button class="btn" data-q="tard" title="La vidéo va dans Edited, « à relier »">Plus tard</button>' : ''}<button class="btn pri" data-q="neuf" title="Crée un reel pour cette vidéo">+ Nouveau reel</button></div></div>`;
+      const fin = x => { if (rendu) return; rendu = true; document.removeEventListener('keydown', touche, true); v.remove(); ok(x); };
+      const touche = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(null); } };
+      document.addEventListener('keydown', touche, true);
+      v.onclick = e => { const b = e.target.closest('[data-q]'); if (e.target === v || (b && b.dataset.q === 'x')) return fin(null); if (!b) return;
+        fin(b.dataset.q === 'neuf' ? { neuf: true } : b.dataset.q === 'tard' ? { tard: true } : { r: R.l.find(r => 'r:' + r.id === b.dataset.q) }); };
+      document.body.appendChild(v); });
+  }
+  // relier une vidéo à un reel : le reel passe dans Edited, et « Monté » se coche (comme si on cliquait l'étape)
+  async function lier(r, film) {
+    r.fini = { fid: film.fid, nom: film.nom || '', mime: film.mime || '', taille: +film.taille || 0, duree: +film.duree || 0 };
+    const seule = R.finis.find(y => y.fid === film.fid);                        // elle attendait « à relier » : sa petite fiche n'a plus lieu d'être
+    if (seule) { R.finis = R.finis.filter(y => y !== seule); try { await BK.db.supprimer('reelsfinis', seule.id, { sansAnnuler: true }); } catch (e) {} }
+    if (ETAPES.findIndex(e => e.k === (r.statut || 'idee')) < ETAPES.findIndex(e => e.k === 'monte')) await etape(r, 'monte'); else await BK.db.ecrire('reels', r);
+  }
+  async function delier(r) {
+    const f = r.fini; if (!f) return; delete r.fini; await BK.db.ecrire('reels', r);
+    if (f.fid && !R.finis.some(y => y.fid === f.fid)) R.finis.push(await BK.db.ecrire('reelsfinis', { ...f }, { sansAnnuler: true }));     // la vidéo n'est pas perdue : elle revient « à relier »
+  }
+  function brancherFinis() {
+    const z = $('#suListe');
+    $$('[data-fini]', z).forEach(b => b.onclick = e => { if (e.target.closest('.su-aff-outils,[data-relier-f]')) return; lireFini(b.dataset.fini); });
     $$('[data-fd]', z).forEach(b => b.onclick = e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.fd); if (x) BK.ouvrirLien(lienDrive(x)); });
     $$('[data-fx]', z).forEach(b => b.onclick = async e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.fx); if (!x) return;
       if (!await BK.confirmer(`Retirer « ${nomFini(x)} » de Edited ? La vidéo reste dans le Drive.`)) return;
       R.finis = R.finis.filter(y => y !== x); await BK.db.supprimer('reelsfinis', x.id); msg('Retiré de Edited'); rendre(); });
-    brancherOrdre(z, 'e');
-    // les vignettes : celle du Drive (demandée une fois par vidéo, gardée en mémoire)
-    (async () => { for (const b of $$('.su-fini', z)) { const x = R.finis.find(y => y.id === b.dataset.fini); if (!x || !b.isConnected) continue;
-      const u = await vignetteFini(x); if (u && b.isConnected) { b.style.backgroundImage = `url(${u})`; const v = b.querySelector('.su-aff-vide'); v && v.remove(); } } })();
+    $$('[data-relier-f]', z).forEach(b => b.onclick = async e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.relierF); if (!x) return;
+      const c = await quelReel(x.nom || 'Reel fini', { tard: false }); if (!c) return;
+      const r = c.neuf ? { titre: nomFini(x), nom: nomFini(x).slice(0, 24), morceau: '', statut: 'idee', notes: '' } : c.r; if (!r) return;
+      await lier(r, x); if (c.neuf) R.l.push(r); msg('« ' + nomFini(x) + ' » relié à « ' + nomCourt(r) + ' »'); rendre(); });
+    // un reel relié : ▶ (ou un clic sur sa carte dans Edited) joue sa vidéo ; ↗ l'ouvre dans le Drive ; depuis sa fiche : + Vidéo finie / Délier
+    $$('[data-joue]', z).forEach(b => b.onclick = e => { if (b.classList.contains('su-aff') && e.target.closest('.su-aff-outils')) return; e.stopPropagation(); lireFini(b.dataset.joue); });
+    $$('[data-fdr]', z).forEach(b => b.onclick = e => { e.stopPropagation(); const r = R.l.find(y => y.id === b.dataset.fdr); if (r && r.fini) BK.ouvrirLien(lienDrive(r.fini)); });
+    $$('[data-delier]', z).forEach(b => b.onclick = async () => { const r = R.l.find(y => y.id === b.dataset.delier); if (!r || !r.fini) return;
+      if (!await BK.confirmer(`Délier la vidéo de « ${nomCourt(r)} » ? Le reel revient dans En cours ; la vidéo reste dans Edited, à relier.`, { danger: false })) return;
+      await delier(r); msg('Vidéo déliée'); rendre(); });
+    $$('[data-finir]', z).forEach(b => b.onclick = async () => { const r = R.l.find(y => y.id === b.dataset.finir); if (!r) return;
+      if (!BK.drive.relie()) return msg('Relie d\'abord le Drive');
+      const l = await BK.choisirDansMedias({ titre: 'Vidéo finie · ' + nomCourt(r), bouton: 'Relier à ce reel', type: 'video' }); if (l && l[0]) await ajouterFinis([l[0]], r); });
+    // les vignettes : celle de la vidéo dans le Drive (demandée une fois, gardée en mémoire) ; pas encore prête → l'image du poster
+    const pose = (b, u) => { b.style.backgroundImage = `url('${String(u).replace(/[()'"\\\s]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))}')`; const v = b.querySelector('.su-aff-vide'); v && v.remove(); };
+    (async () => { for (const b of $$('.su-aff[data-fid]', z)) { if (!b.isConnected) return;
+      const u = await vignetteFini({ fid: b.dataset.fid }); if (!b.isConnected) continue;
+      if (u) pose(b, u); else if (b.dataset.secours) BK.img.url(b.dataset.secours).then(u2 => { if (u2 && b.isConnected && !b.style.backgroundImage) pose(b, u2); }).catch(() => {}); } })();
   }
   const VIGN = {};
   function vignetteFini(x) {
@@ -281,29 +334,35 @@ BK.module('suivi', function (page) {
       v.onseeked = () => { try { const k = Math.min(1, 400 / Math.max(v.videoWidth, v.videoHeight, 1)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(b => fin(b ? { url: URL.createObjectURL(b), duree: v.duration || 0 } : ''), 'image/jpeg', 0.8); } catch (e) { fin(''); } }; });
   }
-  // ce qu'on a choisi dans la fenêtre Médias (ou glissé depuis l'onglet Médias) → dans Edited. Du PC : envoyé d'abord dans le Drive. Déjà dans le Drive : rien n'est déplacé.
-  async function ajouterFinis(l) {
-    let n = 0, deja = 0;
+  // ce qu'on a choisi dans la fenêtre Médias (ou glissé depuis l'onglet Médias) → on demande de quel reel il s'agit, puis la vidéo se relie.
+  // Du PC : envoyée d'abord dans le Drive. Déjà dans le Drive : rien n'est déplacé. « pour » = le reel est déjà connu (bouton « + Vidéo finie » de sa fiche).
+  async function ajouterFinis(l, pour) {
+    let n = 0;
     for (const x of l) {
       try {
-        let f = x.f || null, duree = 0;
         if (x.dc) { msg('Range d\'abord cette vidéo de Discord dans le Drive (Médias)'); continue; }
+        const video = (type, nom) => /^video\//.test(type || '') || /\.(mp4|mov|m4v|webm)$/i.test(nom || '');
+        if (x.fichier ? !video(x.fichier.type, x.nom) : (x.mime || (x.f && x.f.mimeType)) && !video(x.mime || x.f.mimeType, x.nom)) { msg('Ici, il faut une vidéo'); continue; }
+        const fid0 = x.fichier ? '' : (x.f && x.f.id) || x.id, deja = fid0 && R.l.find(r => r.fini && r.fini.fid === fid0);
+        if (deja) { msg('Déjà reliée à « ' + nomCourt(deja) + ' »'); continue; }
+        const c = pour ? { r: pour } : await quelReel(x.nom || (x.f && x.f.name) || 'vidéo'); if (!c) continue;       // on demande AVANT l'envoi (qui peut être long)
+        let f = x.f || null, duree = 0;
         if (x.fichier) {
-          if (!/^video\//.test(x.fichier.type || '') && !/\.(mp4|mov|m4v|webm)$/i.test(x.nom || '')) { msg('Ici, il faut une vidéo'); continue; }
           const img = imageDuFichier(x.fichier);
-          const r = await BK.drive.envoyerBlob(x.fichier, x.nom, await dossierFinis(), p => msg(`Envoi de « ${x.nom} » · ${Math.round(p * 100)} %`));
-          f = { id: r.id, name: x.nom, mimeType: x.fichier.type || 'video/mp4', size: x.fichier.size };
+          const env = await BK.drive.envoyerBlob(x.fichier, x.nom, await dossierFinis(), p => msg(`Envoi de « ${x.nom} » · ${Math.round(p * 100)} %`));
+          f = { id: env.id, name: x.nom, mimeType: x.fichier.type || 'video/mp4', size: x.fichier.size };
           const i = await img; if (i) { BK.drive.vignetteGarder(f.id, i.url); duree = i.duree; }
         } else if (!f && x.id) f = await (await BK.drive.api(`/files/${x.id}?fields=id,name,mimeType,size,videoMediaMetadata(durationMillis)`)).json();
         if (!f || !f.id) continue;
-        if (!/^video\//.test(f.mimeType || '') && !/\.(mp4|mov|m4v|webm)$/i.test(f.name || '')) { msg('Ici, il faut une vidéo'); continue; }
-        if (R.finis.some(y => y.fid === f.id)) { deja++; continue; }
+        if (!video(f.mimeType, f.name)) { msg('Ici, il faut une vidéo'); continue; }
         duree = duree || ((f.videoMediaMetadata || {}).durationMillis || 0) / 1000;
-        R.finis.push(await BK.db.ecrire('reelsfinis', { fid: f.id, nom: f.name || x.nom || 'Reel', mime: f.mimeType || '', taille: +f.size || 0, duree: Math.round(duree * 10) / 10 })); n++;
+        const film = { fid: f.id, nom: f.name || x.nom || 'Reel', mime: f.mimeType || '', taille: +f.size || 0, duree: Math.round(duree * 10) / 10 };
+        if (c.tard) { if (!R.finis.some(y => y.fid === film.fid)) R.finis.push(await BK.db.ecrire('reelsfinis', film)); }
+        else { const r = c.neuf ? { titre: nomFini(film), nom: nomFini(film).slice(0, 24), morceau: '', statut: 'idee', notes: '' } : c.r; await lier(r, film); if (c.neuf) R.l.push(r); }
+        n++;
       } catch (e) { console.warn('reel fini', e); msg('« ' + (x.nom || 'vidéo') + ' » : envoi impossible'); }
     }
     if (n) { try { BK.dossiers.oublier && BK.dossiers.oublier(); } catch (e) {} msg(n + ' reel(s) fini(s) dans Edited'); }
-    else if (deja) msg('Déjà dans Edited');
     rendre();
   }
   $('#suFini').onclick = async () => {
@@ -332,8 +391,15 @@ BK.module('suivi', function (page) {
     while (FILMS.size > 3) { const [k, vieux] = FILMS.entries().next().value; FILMS.delete(k); URL.revokeObjectURL(vieux); }
     return u;
   }
+  // ce qu'on peut lire depuis l'écran affiché : les vidéos « à relier » puis les reels reliés, dans l'ordre des cartes (← → passent de l'une à l'autre)
+  function films() {
+    const fin = R.filtre === 'edited', relie = r => !!(r.fini && r.fini.fid);
+    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : fin ? r.statut !== 'publie' : false;
+    return [...(fin ? finisTries().map(x => ({ ...x })) : []), ...ranger(R.l.filter(r => relie(r) && dans(r)), R.ordre.l).map(r => ({ ...r.fini, id: r.id, titre: nomCourt(r) }))];
+  }
   function lireFini(id) {
-    const liste = finisTries(); let k = liste.findIndex(x => x.id === id); if (k < 0) return;
+    let liste = films(), k = liste.findIndex(x => x.id === id);
+    if (k < 0) { const r = R.l.find(y => y.id === id); if (!r || !r.fini) return; liste = [{ ...r.fini, id: r.id, titre: nomCourt(r) }]; k = 0; }
     document.querySelectorAll('.voir-voile').forEach(x => x.remove());
     try { for (const s of BK.mini.sources) if (!s.el.paused) s.el.pause(); const a = BK.mini.actuel; if (a && a.ext && a.joue()) a.pause(); } catch (e) {}   // la musique se tait
     const v = document.createElement('div'); v.className = 'voile voir-voile su-lect';
@@ -463,9 +529,17 @@ BK.module('suivi', function (page) {
     BK.tournagesRecharger && BK.tournagesRecharger();
   }
 
+  // changer l'étape d'un reel : la fiche, le tournage (tourné ou pas) et la To-do suivent
+  async function etape(r, k) {
+    const avant = r.id ? ETAPES.findIndex(e => e.k === (r.statut || 'idee')) : 0;
+    r.statut = k; await BK.db.ecrire('reels', r);
+    const t = tournageDe(r), apres = ETAPES.findIndex(e => e.k === r.statut), kt = ETAPES.findIndex(e => e.k === 'tourne');
+    if (t && r.tournage === t.id && !!t.fini !== (apres >= kt)) { t.fini = apres >= kt; await BK.db.ecrire('tournages', t); BK.tournagesRecharger && BK.tournagesRecharger(); }
+    await noterDansTodo(r, avant, apres);
+  }
   function brancher() {
     const z = $('#suListe');
-    brancherOrdre(z, 'l');
+    brancherOrdre(z);
     $$('[data-ouv]', z).forEach(b => b.onclick = () => { R.ouvert = R.ouvert === b.dataset.ouv ? null : b.dataset.ouv; BK.regler('suivi.ouvert', R.ouvert || ''); rendre();
       if (R.ouvert) setTimeout(() => { const c = $('.su-c', z); c && c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60); });
     $$('[data-lien]', z).forEach(i => { i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); });
@@ -490,12 +564,7 @@ BK.module('suivi', function (page) {
           b.prepend(v); await v.play().catch(() => {}); } catch (e) {} });
       b.addEventListener('mouseleave', () => { b._dessus = false; const v = b.querySelector('video'); if (v) { v.pause(); v.remove(); } }); });
     $$('[data-st]', z).forEach(b => b.onclick = async () => { const [id, k] = b.dataset.st.split('|'); const r = R.l.find(x => x.id === id);
-      const avant = ETAPES.findIndex(e => e.k === (r.statut || 'idee'));
-      r.statut = r.statut === k ? (ETAPES[Math.max(0, ETAPES.findIndex(e => e.k === k) - 1)] || {}).k || 'idee' : k;
-      await BK.db.ecrire('reels', r);
-      const t = tournageDe(r), apres = ETAPES.findIndex(e => e.k === r.statut), kt = ETAPES.findIndex(e => e.k === 'tourne');
-      if (t && r.tournage === t.id && !!t.fini !== (apres >= kt)) { t.fini = apres >= kt; await BK.db.ecrire('tournages', t); BK.tournagesRecharger && BK.tournagesRecharger(); }
-      await noterDansTodo(r, avant, ETAPES.findIndex(e => e.k === r.statut));
+      await etape(r, r.statut === k ? (ETAPES[Math.max(0, ETAPES.findIndex(e => e.k === k) - 1)] || {}).k || 'idee' : k);
       msg(ETAPES.find(e => e.k === r.statut).nom); rendre(); });
     // la sortie prévue : une date (→ rendez-vous « Publication » dans le Calendrier) ou une période en mots (« début novembre »)
     const estDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
