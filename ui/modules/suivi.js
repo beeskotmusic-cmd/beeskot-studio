@@ -225,6 +225,7 @@ BK.module('suivi', function (page) {
 
   // ---------- EDITED : les reels finis. Une carte par vidéo (vignette du Drive) ; un clic = plein écran, et ça joue ----------
   const finisTries = () => ranger(R.finis, R.ordre.e);
+  const lienDrive = x => 'https://drive.google.com/file/d/' + encodeURIComponent(x.fid) + '/view';
   const nomFini = x => String(x.nom || 'Reel').replace(/\.[a-z0-9]{2,4}$/i, '');
   const dureeFini = x => x.duree ? Math.floor(x.duree / 60) + ':' + String(Math.round(x.duree % 60)).padStart(2, '0') : '';
   const poidsFini = x => x.taille ? (x.taille >= 1e9 ? (x.taille / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(x.taille / 1e6)) + ' Mo') : '';
@@ -237,14 +238,15 @@ BK.module('suivi', function (page) {
         <span class="su-aff-t">${esc(nomFini(x))}</span>
         <span class="su-fini-info">${esc([dureeFini(x), poidsFini(x)].filter(Boolean).join(' · '))}</span>
       </span>
-      <span class="su-aff-outils"><span class="su-aff-o" data-fx="${x.id}" title="Retirer de Edited (la vidéo reste dans le Drive)">✕</span></span>
+      <span class="su-aff-outils"><span class="su-aff-o" data-fd="${x.id}" title="Ouvrir dans le Drive (le lecteur de Google : démarre tout de suite, lit tous les formats)">↗</span><span class="su-aff-o" data-fx="${x.id}" title="Retirer de Edited (la vidéo reste dans le Drive)">✕</span></span>
     </button>`;
   }
   function rendreFinis() {
     const z = $('#suListe'), l = finisTries();
     z.innerHTML = l.length ? `<div class="su-affs">${l.map(afficheFini).join('')}</div>`
       : `<span class="nt" style="padding:20px">Aucun reel fini pour l'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC).</span>`;
-    $$('[data-fini]', z).forEach(b => b.onclick = e => { if (e.target.closest('[data-fx]')) return; lireFini(b.dataset.fini); });
+    $$('[data-fini]', z).forEach(b => b.onclick = e => { if (e.target.closest('[data-fx],[data-fd]')) return; lireFini(b.dataset.fini); });
+    $$('[data-fd]', z).forEach(b => b.onclick = e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.fd); if (x) BK.ouvrirLien(lienDrive(x)); });
     $$('[data-fx]', z).forEach(b => b.onclick = async e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.fx); if (!x) return;
       if (!await BK.confirmer(`Retirer « ${nomFini(x)} » de Edited ? La vidéo reste dans le Drive.`)) return;
       R.finis = R.finis.filter(y => y !== x); await BK.db.supprimer('reelsfinis', x.id); msg('Retiré de Edited'); rendre(); });
@@ -344,10 +346,10 @@ BK.module('suivi', function (page) {
     const rate = t => { vid.hidden = true; att.hidden = false; barre.hidden = true; pc.textContent = t; drive.classList.remove('hidden'); };
     const montre = async () => {
       const x = liste[k], moi = ++tour; if (coupe) try { coupe.abort(); } catch (e) {} coupe = window.AbortController ? new AbortController() : null;
-      vid.pause(); vid.removeAttribute('src'); vid.load(); vid.hidden = true; att.hidden = false; barre.hidden = false; drive.classList.add('hidden');
+      vid.pause(); vid.removeAttribute('src'); vid.load(); vid.hidden = true; att.hidden = false; barre.hidden = false; drive.classList.remove('hidden');
       v.querySelector('.su-lect-nom').textContent = nomFini(x); barre.firstElementChild.style.width = '0%'; pc.textContent = 'Chargement…';
       v.querySelector('.voir-n').textContent = liste.length > 1 ? (k + 1) + ' / ' + liste.length : ''; v.querySelector('.voir-p').hidden = v.querySelector('.voir-s').hidden = liste.length < 2;
-      drive.onclick = () => BK.ouvrirLien('https://drive.google.com/file/d/' + encodeURIComponent(x.fid) + '/view');
+      drive.onclick = () => BK.ouvrirLien(lienDrive(x));
       if (!BK.drive.relie()) return rate('Relie d\'abord le Drive pour lire cette vidéo.');
       try {
         const u = await film(x, (p, n) => { if (moi !== tour) return; barre.firstElementChild.style.width = Math.round(p * 100) + '%'; pc.textContent = 'Chargement… ' + (p ? Math.round(p * 100) + ' %' : Math.round(n / 1e6) + ' Mo'); }, coupe && coupe.signal);
