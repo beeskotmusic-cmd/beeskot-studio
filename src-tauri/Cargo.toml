@@ -1,6 +1,6 @@
 [package]
 name = "beeskot-studio"
-version = "0.9.162"
+version = "0.9.163"
 description = "BEESKOT Studio - suite DARI"
 edition = "2021"
 

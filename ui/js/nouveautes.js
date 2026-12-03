@@ -3,6 +3,11 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.163', titre: 'Reels : les reels finis (Edited) et l\'ordre des cartes', l: [
+    ['🎬', 'Reels › Suivi : nouvelle section « Edited » (entre En cours et Tous) pour les reels finis. « + Reel fini » ouvre la fenêtre Médias (Drive ou ce PC).'],
+    ['▶', 'Edited : un clic sur une carte = la vidéo en plein écran, et elle joue. ← → : le reel d\'à côté · Espace : pause · Échap : fermer.'],
+    ['🖼', 'Reels › Suivi : glisse une carte pour changer l\'ordre (PC). L\'ordre est le même pour tout le groupe ; un nouveau reel arrive en premier.'],
+  ] },
   { v: '0.9.162', titre: 'Pain Ture sur téléphone, lien cameraman et PDF', l: [
     ['📱', 'Pain Ture marche sur téléphone : même écran (membres, ambiances, références, idée). « Générer » envoie la demande à un PC du groupe où BEESKOT Studio est ouvert ; l\'image arrive dans Images pour tout le groupe. La demande s\'affiche avec son état (en attente, en fabrication, erreur).'],
     ['💻', 'Pain Ture sur PC : un PC prêt fabrique tout seul les demandes envoyées par les téléphones (une à la fois).'],
@@ -815,8 +820,12 @@ BK.TUTO = [
       ['Choisir l\'extrait audio', 'Tape le Début et la Fin (ex. 0:08.0 et 0:30.0) puis Entrée : l\'extrait est gardé pour ce morceau et revient dans le menu « Passage ». ▶ pour l\'écouter, « → Slice » pour en faire l\'export.'],
       ['Envoyer dans Tournages', 'Bouton « Envoyer dans Tournages » : le reel arrive dans Tournages (Reels sans tournage) avec toutes ses infos. Glisse-le ensuite dans la bonne journée. Ce que tu changes ensuite dans la fiche suit dans Tournages.'],
       ['Changer l\'image du poster', '🖼 sur le poster → la fenêtre Médias s\'ouvre sur le morceau → choisis l\'image. ↺ revient à l\'image automatique.'],
-      ['Prévoir la sortie', 'Sortie prévue : tape une période (« début novembre ») ou clique 📅 pour une date. Une date va toute seule dans le Calendrier.'] ],
-    astuces: [ 'Chaque étape cochée (Idée, Audio, Tourné, Monté, Publié) va dans la To-do de la personne.', 'Un reel « Publié » s\'allume, et sa fiche devient « Statistiques » : colle le lien TikTok et le lien Instagram, puis « ↻ Actualiser les stats » (vues, j\'aime, commentaires, partages ; les commentaires écrits d\'Instagram). Il faut d\'abord relier TikTok et Instagram (⚙ Relier) avec les applis validées chez Meta et TikTok.' ] },
+      ['Prévoir la sortie', 'Sortie prévue : tape une période (« début novembre ») ou clique 📅 pour une date. Une date va toute seule dans le Calendrier.'],
+      ['Changer l\'ordre des cartes', 'Sur PC : attrape une carte et glisse-la sur une autre. Un trait montre où elle va se poser (avant ou après). L\'ordre est enregistré pour tout le groupe ; un nouveau reel arrive en premier.'],
+      ['Ajouter un reel fini', 'Bouton « Edited » → « + Reel fini » : la fenêtre Médias s\'ouvre. Choisis la vidéo dans le Drive, ou « Ce PC… » (elle est alors envoyée dans le dossier REELS du Drive).'],
+      ['Regarder un reel fini', 'Dans « Edited », clique la carte : la vidéo se charge puis joue en plein écran. ← → pour le reel d\'à côté, Espace pour la pause, Échap pour fermer.'],
+      ['Retirer un reel fini', 'Passe la souris sur la carte → ✕. La carte part de Edited ; la vidéo reste dans le Drive.'] ],
+    astuces: [ 'Chaque étape cochée (Idée, Audio, Tourné, Monté, Publié) va dans la To-do de la personne.', 'Edited lit les vidéos en H.264 (.mp4 ou .mov). Une vidéo lourde met quelques secondes à se charger (une barre montre l\'avancement).', 'Un reel « Publié » s\'allume, et sa fiche devient « Statistiques » : colle le lien TikTok et le lien Instagram, puis « ↻ Actualiser les stats » (vues, j\'aime, commentaires, partages ; les commentaires écrits d\'Instagram). Il faut d\'abord relier TikTok et Instagram (⚙ Relier) avec les applis validées chez Meta et TikTok.' ] },
   { o: 'Calendrier', ic: '📅', quoi: 'Les rendez-vous du groupe (tournages, shootings, enregistrements, sorties…), les tâches avec une date, et les dates que Miette a repérées sur Discord et dans les mails.',
     comment: [
       ['Ajouter un rendez-vous', 'Clique le jour → remplis type, titre, heure, lieu → + Ajouter. « Ajouter à Google Agenda ↗ » le met aussi dans Google.'],

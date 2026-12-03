@@ -562,3 +562,7 @@ html.tel .tw-defile{overflow:visible!important}
 /* Tournages : « ✥ Cadrer » la couverture, seulement sur PC */
 html.tel .to-af-cad{display:none!important}
 html.tel .deux-box{grid-template-columns:1fr!important}   /* Tenues / Matériel : l'un sous l'autre sur téléphone */
+/* Reels › Edited : le lecteur prend tout l'écran du téléphone */
+html.tel .su-lect{padding:0!important}
+html.tel .su-lect-vid{height:100dvh;max-height:100dvh}
+html.tel .su-lect>.su-lect-att{width:auto!important;overflow:visible!important}

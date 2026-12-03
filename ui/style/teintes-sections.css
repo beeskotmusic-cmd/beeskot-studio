@@ -872,3 +872,8 @@ body.look-neuf[data-section="show"] .to-grille .tt-aff.on .to-af-pli{color:#56e7
 body.look-neuf[data-section="show"] .tt-iti-n{background:#56e7d8;box-shadow:0 2px 0 #237b72}
 body.look-neuf[data-section="show"] .tt-iti-av{color:#8beee4}
 body.look-neuf[data-section="show"] :focus-visible{outline:2px solid #56e7d8}
+
+/* Reels › Edited et l'ordre en glissant : la couleur de la section */
+body.look-neuf[data-section="musique"]{--su-acc:#e7ddd9}
+body.look-neuf[data-section="contenus"]{--su-acc:#ff3e51}
+body.look-neuf[data-section="show"]{--su-acc:#56e7d8}

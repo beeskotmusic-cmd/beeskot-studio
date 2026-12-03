@@ -3,6 +3,9 @@
 // Une carte par reel : le morceau, le passage audio (Reels Audio), le jour de
 // tournage (fiche Tournages : heure, lieu, moodboard, tenues), les médias
 // étiquetés, et où on en est. Tout est rangé dans le Drive (collection « reels »).
+// « Edited » : les reels FINIS (la vidéo montée, dans le Drive). Une fiche légère par vidéo
+// (collection « reelsfinis » : seulement son adresse dans le Drive, jamais la vidéo elle-même).
+// L'ordre des cartes (glisser-déposer) : une seule petite fiche partagée (config « ordre-reels »).
 // =====================================================================
 (() => {
 const ETAPES = [
@@ -13,7 +16,7 @@ const ETAPES = [
   { k: 'publie',  nom: 'Publié',    ic: '🚀' },
 ];
 const TYPES_R = ['Reel', 'TikTok', 'Clip', 'Post', 'Story', 'Live', 'Autre'];
-const R = { l: [], morceaux: [], tournages: [], exports: [], tags: {}, fichiers: [], filtre: BK.reglage('suivi.filtre', 'encours'), ouvert: BK.reglage('suivi.ouvert', '') || null };
+const R = { l: [], finis: [], ordre: { id: 'ordre-reels', l: [], e: [] }, morceaux: [], tournages: [], exports: [], tags: {}, fichiers: [], filtre: BK.reglage('suivi.filtre', 'encours'), ouvert: BK.reglage('suivi.ouvert', '') || null };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const date = d => d ? new Date(d.length === 10 ? d + 'T12:00' : d).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '';
 const t2 = s => BK.audio.temps(s).replace(/\.\d$/, '');
@@ -26,7 +29,8 @@ BK.module('suivi', function (page) {
     <div class="cols">
       <section class="pane vit">
         <div class="ligne-titre">
-          <div class="seg" id="suFiltre"><button data-f="encours">En cours</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
+          <div class="seg" id="suFiltre"><button data-f="encours">En cours</button><button data-f="edited" title="Les reels finis (la vidéo montée)">Edited</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
+          <button class="btn sm pri hidden" id="suFini" style="margin-left:auto" title="Ajoute une vidéo finie : la fenêtre Médias s'ouvre (Drive ou ce PC)">+ Reel fini</button>
           <button class="btn sm miette-aide" id="suMiette" style="margin-left:auto" title="Miette relit Discord et crée une carte pour chaque reel dont vous avez parlé (en vert : à valider)">Chercher les reels</button>
           <button class="btn sm" id="suImport" title="Crée une carte pour chaque reel des fiches de tournage">📋 Depuis les tournages</button>
         </div>
@@ -49,16 +53,21 @@ BK.module('suivi', function (page) {
   BK.surAnnule(page, () => charger());
   // (changements des autres PC : js/miette.js appelle BK.suiviRecharger)
   async function charger() {
-    [R.l, R.morceaux, R.tournages] = await Promise.all([BK.db.liste('reels'), BK.db.liste('morceaux'), BK.db.liste('tournages')]);
+    let conf = [];
+    [R.l, R.morceaux, R.tournages, R.finis, conf] = await Promise.all([BK.db.liste('reels'), BK.db.liste('morceaux'), BK.db.liste('tournages'), BK.db.liste('reelsfinis').catch(() => []), BK.db.liste('config').catch(() => [])]);
+    const o = conf.find(x => x.id === 'ordre-reels'); R.ordre = { id: 'ordre-reels', l: (o && o.l) || [], e: (o && o.e) || [] };
     R.exports = await BK.exportsAudio.tous();
     $('#suMorceau').innerHTML = '<option value="">—</option>' + R.morceaux.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
     if (BK.drive.relie()) { try { R.tags = await BK.etiquettes.tous(); R.fichiers = await BK.dossiers.tousFichiers(); } catch (e) {} }
     rendre();
   }
   BK.suiviRecharger = charger;
+  // l'ordre changé sur un autre PC : on ne relit que cette petite fiche (pas tout l'onglet), et on ne redessine que si l'ordre a vraiment bougé
+  BK.suiviOrdre = async () => { try { const o = (await BK.db.liste('config')).find(x => x.id === 'ordre-reels'); if (!o || R.tire) return;
+    const neuf = { id: 'ordre-reels', l: o.l || [], e: o.e || [] }; if (JSON.stringify(neuf) === JSON.stringify(R.ordre)) return; R.ordre = neuf; rendre(); } catch (e) {} };
   // une image glissée depuis Médias sur la carte d'un reel : elle devient son affiche
-  page.addEventListener('dragover', e => { if (BK.glisse.actif() && e.target.closest('.su-aff')) e.preventDefault(); });
-  page.addEventListener('drop', async e => { const c = e.target.closest('.su-aff[data-id]'); if (!BK.glisse.actif() || !c) return; e.preventDefault();
+  page.addEventListener('dragover', e => { if (BK.glisse.actif() && R.filtre !== 'edited' && e.target.closest('.su-aff')) e.preventDefault(); });
+  page.addEventListener('drop', async e => { const c = e.target.closest('.su-aff[data-id]'); if (!BK.glisse.actif() || !c || R.filtre === 'edited') return; e.preventDefault();
     const x = BK.glisse.items.find(y => /^image\//.test(y.mime || '')); if (!x) return msg('Ici, il faut une image'); if (x.dc) return msg('Range d\'abord cette image de Discord dans le Drive (Médias)');
     const r = R.l.find(y => y.id === c.dataset.id); if (!r) return; r.affiche = BK.img.ref(x.id); await BK.db.ecrire('reels', r); msg('Nouvelle affiche pour « ' + (r.titre || 'ce reel') + ' »'); rendre(); });
   BK.suiviOuvrir = async id => { R.ouvert = id; BK.regler('suivi.ouvert', id); R.filtre = 'tout'; BK.ouvrir('suivi'); await charger(); };
@@ -171,16 +180,193 @@ BK.module('suivi', function (page) {
   }
   function rendre() {
     $$('#suFiltre button').forEach(b => b.classList.toggle('on', b.dataset.f === R.filtre));
-    const l = R.l.filter(r => R.filtre === 'tout' || (R.filtre === 'publie' ? r.statut === 'publie' : r.statut !== 'publie'))
-      .sort((a, b) => (b.maj || '').localeCompare(a.maj || ''));
+    const fin = R.filtre === 'edited';
+    $('#suFini').classList.toggle('hidden', !fin); $('#suMiette').classList.toggle('hidden', fin); $('#suImport').classList.toggle('hidden', fin);
+    const l = fin ? [] : ranger(R.l.filter(r => R.filtre === 'tout' || (R.filtre === 'publie' ? r.statut === 'publie' : r.statut !== 'publie')), R.ordre.l);
     $('#suNb').textContent = String(R.l.filter(r => r.statut !== 'publie').length).padStart(2, '0');
     $('#suPub').textContent = String(R.l.filter(r => r.statut === 'publie').length).padStart(2, '0');
+    if (fin) return rendreFinis();
     if (R.ouvert && !l.some(r => r.id === R.ouvert)) R.ouvert = null;
     const choisi = l.find(r => r.id === R.ouvert);
     $('#suListe').innerHTML = l.length
       ? `<div class="su-affs">${l.map(affiche).join('')}</div>${choisi ? carte(choisi) : ''}`
       : `<span class="nt" style="padding:20px">${R.filtre === 'publie' ? 'Aucun reel publié pour l\'instant.' : 'Aucun reel. Crée-en un à droite, ou reprends ceux des fiches de tournage.'}</span>`;
     brancher(); lectureForm();
+  }
+
+  // ---------- L'ORDRE des cartes : celui qu'on a choisi en glissant ; ce qui est nouveau (pas encore rangé) passe devant ----------
+  function ranger(l, ordre) {
+    const pos = new Map((ordre || []).map((id, k) => [id, k])), p = x => pos.has(x.id) ? pos.get(x.id) : -1;
+    return [...l].sort((a, b) => p(a) - p(b) || (b.maj || '').localeCompare(a.maj || ''));
+  }
+  // glisser une carte sur une autre : elle se pose juste avant (moitié gauche) ou juste après (moitié droite). Sur PC seulement.
+  function brancherOrdre(z, quoi) {
+    if (window.BK_MOBILE) return;
+    const net = () => $$('.su-aff.depot-av,.su-aff.depot-ap', z).forEach(x => x.classList.remove('depot-av', 'depot-ap'));
+    $$('.su-aff[data-id]', z).forEach(b => { b.draggable = true;
+      b.addEventListener('dragstart', e => { R.tire = b.dataset.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/bk-reel', b.dataset.id); } catch (er) {}
+        b._dessus = false; const v = b.querySelector('video'); if (v) { v.pause(); v.remove(); } setTimeout(() => b.classList.add('tire'), 0); });
+      b.addEventListener('dragend', () => { R.tire = null; b.classList.remove('tire'); net(); });
+      b.addEventListener('dragover', e => { if (!R.tire || R.tire === b.dataset.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+        const r = b.getBoundingClientRect(), apres = e.clientX > r.left + r.width / 2;
+        if (!b.classList.contains(apres ? 'depot-ap' : 'depot-av')) { net(); b.classList.add(apres ? 'depot-ap' : 'depot-av'); } });
+      b.addEventListener('drop', e => { if (!R.tire || R.tire === b.dataset.id) return; e.preventDefault(); e.stopPropagation();
+        const apres = b.classList.contains('depot-ap'), id = R.tire; R.tire = null; net(); deplacer(quoi, id, b.dataset.id, apres); });
+    });
+  }
+  async function deplacer(quoi, id, cible, apres) {
+    const ids = ranger(quoi === 'e' ? R.finis : R.l, R.ordre[quoi]).map(x => x.id).filter(x => x !== id), k = ids.indexOf(cible); if (k < 0) return;
+    ids.splice(k + (apres ? 1 : 0), 0, id);
+    const avant = R.ordre[quoi]; R.ordre[quoi] = ids; rendre();
+    try { const c = (await BK.db.liste('config')).find(x => x.id === 'ordre-reels') || { id: 'ordre-reels' };       // l'autre liste (reels / edited) vient du Drive : on ne l'écrase pas
+      await BK.db.ecrire('config', { ...c, id: 'ordre-reels', l: quoi === 'l' ? ids : (c.l || R.ordre.l), e: quoi === 'e' ? ids : (c.e || R.ordre.e) }); msg('Ordre enregistré'); }
+    catch (e) { R.ordre[quoi] = avant; rendre(); msg('Ordre pas enregistré (Drive injoignable)'); }
+  }
+
+  // ---------- EDITED : les reels finis. Une carte par vidéo (vignette du Drive) ; un clic = plein écran, et ça joue ----------
+  const finisTries = () => ranger(R.finis, R.ordre.e);
+  const nomFini = x => String(x.nom || 'Reel').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const dureeFini = x => x.duree ? Math.floor(x.duree / 60) + ':' + String(Math.round(x.duree % 60)).padStart(2, '0') : '';
+  const poidsFini = x => x.taille ? (x.taille >= 1e9 ? (x.taille / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(x.taille / 1e6)) + ' Mo') : '';
+  function afficheFini(x) {
+    return `<button class="su-aff su-fini" data-fini="${x.id}" data-id="${x.id}" title="${esc(x.nom || 'Reel fini')} · clic : lire en plein écran">
+      <span class="su-aff-vide">🎬</span>
+      <span class="su-fini-play">▶</span>
+      <span class="su-aff-bas">
+        <span class="su-aff-type">Edited</span>
+        <span class="su-aff-t">${esc(nomFini(x))}</span>
+        <span class="su-fini-info">${esc([dureeFini(x), poidsFini(x)].filter(Boolean).join(' · '))}</span>
+      </span>
+      <span class="su-aff-outils"><span class="su-aff-o" data-fx="${x.id}" title="Retirer de Edited (la vidéo reste dans le Drive)">✕</span></span>
+    </button>`;
+  }
+  function rendreFinis() {
+    const z = $('#suListe'), l = finisTries();
+    z.innerHTML = l.length ? `<div class="su-affs">${l.map(afficheFini).join('')}</div>`
+      : `<span class="nt" style="padding:20px">Aucun reel fini pour l'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC).</span>`;
+    $$('[data-fini]', z).forEach(b => b.onclick = e => { if (e.target.closest('[data-fx]')) return; lireFini(b.dataset.fini); });
+    $$('[data-fx]', z).forEach(b => b.onclick = async e => { e.stopPropagation(); const x = R.finis.find(y => y.id === b.dataset.fx); if (!x) return;
+      if (!await BK.confirmer(`Retirer « ${nomFini(x)} » de Edited ? La vidéo reste dans le Drive.`)) return;
+      R.finis = R.finis.filter(y => y !== x); await BK.db.supprimer('reelsfinis', x.id); msg('Retiré de Edited'); rendre(); });
+    brancherOrdre(z, 'e');
+    // les vignettes : celle du Drive (demandée une fois par vidéo, gardée en mémoire)
+    (async () => { for (const b of $$('.su-fini', z)) { const x = R.finis.find(y => y.id === b.dataset.fini); if (!x || !b.isConnected) continue;
+      const u = await vignetteFini(x); if (u && b.isConnected) { b.style.backgroundImage = `url(${u})`; const v = b.querySelector('.su-aff-vide'); v && v.remove(); } } })();
+  }
+  const VIGN = {};
+  function vignetteFini(x) {
+    if (BK.drive.vignettes[x.fid]) return Promise.resolve(BK.drive.vignettes[x.fid]);
+    if (VIGN[x.fid]) return VIGN[x.fid];
+    if (!BK.drive.relie()) return Promise.resolve('');
+    const p = VIGN[x.fid] = BK.drive.api(`/files/${x.fid}?fields=id,thumbnailLink`).then(r => r.json()).then(f => BK.drive.vignette(f)).catch(() => '');
+    p.then(u => { if (!u) setTimeout(() => { if (VIGN[x.fid] === p) delete VIGN[x.fid]; }, 60e3); });   // vidéo toute neuve : le Drive n'a pas encore sa vignette, on redemandera
+    return p;
+  }
+  // le dossier du Drive où ranger une vidéo qui vient du PC : « REELS » (celui du groupe, pas celui des WAV de BEESKOT Studio), sinon Photos / Vidéos
+  async function dossierFinis() {
+    try { const c = await BK.dossiers.carte();
+      const l = Object.entries(c).filter(([, d]) => /^reels?$/i.test(BK.dossiers.joli(d.name)) && !(d.parent && c[d.parent] && /^BEESKOT Studio$/i.test(c[d.parent].name)))
+        .sort((a, b) => (c[a[1].parent] ? 1 : 0) - (c[b[1].parent] ? 1 : 0));                                // d'abord celui posé directement dans « Mon Drive »
+      if (l[0]) return l[0][0]; } catch (e) {}
+    return BK.img.dossier('photovideo');
+  }
+  // une image de la vidéo qu'on envoie, pour avoir sa vignette tout de suite (le Drive met quelques minutes à fabriquer la sienne)
+  function imageDuFichier(fichier) {
+    return new Promise(ok => { const u = URL.createObjectURL(fichier), v = document.createElement('video'); let fini = false;
+      const fin = r => { if (fini) return; fini = true; URL.revokeObjectURL(u); ok(r); };
+      v.muted = true; v.preload = 'auto'; v.src = u; setTimeout(() => fin(''), 8000); v.onerror = () => fin('');
+      v.onloadeddata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { fin(''); } };
+      v.onseeked = () => { try { const k = Math.min(1, 400 / Math.max(v.videoWidth, v.videoHeight, 1)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(b => fin(b ? { url: URL.createObjectURL(b), duree: v.duration || 0 } : ''), 'image/jpeg', 0.8); } catch (e) { fin(''); } }; });
+  }
+  // ce qu'on a choisi dans la fenêtre Médias (ou glissé depuis l'onglet Médias) → dans Edited. Du PC : envoyé d'abord dans le Drive. Déjà dans le Drive : rien n'est déplacé.
+  async function ajouterFinis(l) {
+    let n = 0, deja = 0;
+    for (const x of l) {
+      try {
+        let f = x.f || null, duree = 0;
+        if (x.dc) { msg('Range d\'abord cette vidéo de Discord dans le Drive (Médias)'); continue; }
+        if (x.fichier) {
+          if (!/^video\//.test(x.fichier.type || '') && !/\.(mp4|mov|m4v|webm)$/i.test(x.nom || '')) { msg('Ici, il faut une vidéo'); continue; }
+          const img = imageDuFichier(x.fichier);
+          const r = await BK.drive.envoyerBlob(x.fichier, x.nom, await dossierFinis(), p => msg(`Envoi de « ${x.nom} » · ${Math.round(p * 100)} %`));
+          f = { id: r.id, name: x.nom, mimeType: x.fichier.type || 'video/mp4', size: x.fichier.size };
+          const i = await img; if (i) { BK.drive.vignetteGarder(f.id, i.url); duree = i.duree; }
+        } else if (!f && x.id) f = await (await BK.drive.api(`/files/${x.id}?fields=id,name,mimeType,size,videoMediaMetadata(durationMillis)`)).json();
+        if (!f || !f.id) continue;
+        if (!/^video\//.test(f.mimeType || '') && !/\.(mp4|mov|m4v|webm)$/i.test(f.name || '')) { msg('Ici, il faut une vidéo'); continue; }
+        if (R.finis.some(y => y.fid === f.id)) { deja++; continue; }
+        duree = duree || ((f.videoMediaMetadata || {}).durationMillis || 0) / 1000;
+        R.finis.push(await BK.db.ecrire('reelsfinis', { fid: f.id, nom: f.name || x.nom || 'Reel', mime: f.mimeType || '', taille: +f.size || 0, duree: Math.round(duree * 10) / 10 })); n++;
+      } catch (e) { console.warn('reel fini', e); msg('« ' + (x.nom || 'vidéo') + ' » : envoi impossible'); }
+    }
+    if (n) { try { BK.dossiers.oublier && BK.dossiers.oublier(); } catch (e) {} msg(n + ' reel(s) fini(s) dans Edited'); }
+    else if (deja) msg('Déjà dans Edited');
+    rendre();
+  }
+  $('#suFini').onclick = async () => {
+    if (!BK.drive.relie()) return msg('Relie d\'abord le Drive');
+    const l = await BK.choisirDansMedias({ titre: 'Reel fini', bouton: 'Ajouter dans Edited', type: 'video' });
+    if (l && l.length) await ajouterFinis(l);
+  };
+  // une vidéo glissée depuis l'onglet Médias sur la section Edited : elle s'y ajoute
+  page.addEventListener('dragover', e => { if (BK.glisse.actif() && R.filtre === 'edited' && e.target.closest('#suListe')) e.preventDefault(); });
+  page.addEventListener('drop', async e => { if (!BK.glisse.actif() || R.filtre !== 'edited' || !e.target.closest('#suListe')) return; e.preventDefault();
+    const l = BK.glisse.items.filter(y => /^video\//.test(y.mime || '')); if (!l.length) return msg('Ici, il faut une vidéo');
+    if (!BK.drive.relie()) return msg('Relie d\'abord le Drive'); await ajouterFinis(l.map(y => ({ id: y.id, nom: y.nom, mime: y.mime, dc: y.dc }))); });
+
+  // ---------- le LECTEUR plein écran : la vidéo est téléchargée du Drive (barre d'avancement), puis elle joue. ← → : le reel d'à côté · Espace : lecture / pause · Échap : fermer ----------
+  const FILMS = new Map();                                             // les 3 dernières vidéos lues restent en mémoire (pas de 2e téléchargement)
+  async function film(x, avance, signal) {
+    if (FILMS.has(x.fid)) { const u = FILMS.get(x.fid); FILMS.delete(x.fid); FILMS.set(x.fid, u); return u; }
+    const r = await BK.drive.api(`/files/${x.fid}?alt=media`, signal ? { signal } : {});
+    const total = +(r.headers && r.headers.get('Content-Length')) || x.taille || 0, type = /quicktime/i.test(x.mime || '') || !x.mime ? 'video/mp4' : x.mime;   // un .mov H.264 se lit comme un .mp4
+    let blob;
+    if (r.body && r.body.getReader) { const lec = r.body.getReader(), bouts = []; let n = 0;
+      for (;;) { const { done, value } = await lec.read(); if (done) break; bouts.push(value); n += value.length; avance(total ? Math.min(1, n / total) : 0, n); }
+      blob = new Blob(bouts, { type }); }
+    else blob = new Blob([await r.arrayBuffer()], { type });
+    const u = URL.createObjectURL(blob); FILMS.set(x.fid, u);
+    while (FILMS.size > 3) { const [k, vieux] = FILMS.entries().next().value; FILMS.delete(k); URL.revokeObjectURL(vieux); }
+    return u;
+  }
+  function lireFini(id) {
+    const liste = finisTries(); let k = liste.findIndex(x => x.id === id); if (k < 0) return;
+    document.querySelectorAll('.voir-voile').forEach(x => x.remove());
+    try { for (const s of BK.mini.sources) if (!s.el.paused) s.el.pause(); const a = BK.mini.actuel; if (a && a.ext && a.joue()) a.pause(); } catch (e) {}   // la musique se tait
+    const v = document.createElement('div'); v.className = 'voile voir-voile su-lect';
+    v.innerHTML = `<video class="su-lect-vid" playsinline controls hidden></video>
+      <div class="su-lect-att"><span class="su-lect-nom"></span><span class="su-lect-barre"><i></i></span><span class="nt su-lect-pc"></span><button class="btn sm hidden" data-drive="1">↗ Ouvrir dans le Drive</button></div>
+      <button class="voir-x" title="Fermer (Échap)">✕</button><button class="voir-p" title="Précédent (←)">‹</button><button class="voir-s" title="Suivant (→)">›</button><span class="voir-n"></span>`;
+    document.body.appendChild(v);
+    const vid = v.querySelector('video'), att = v.querySelector('.su-lect-att'), barre = v.querySelector('.su-lect-barre'), pc = v.querySelector('.su-lect-pc'), drive = v.querySelector('[data-drive]');
+    let tour = 0, coupe = null;
+    const rate = t => { vid.hidden = true; att.hidden = false; barre.hidden = true; pc.textContent = t; drive.classList.remove('hidden'); };
+    const montre = async () => {
+      const x = liste[k], moi = ++tour; if (coupe) try { coupe.abort(); } catch (e) {} coupe = window.AbortController ? new AbortController() : null;
+      vid.pause(); vid.removeAttribute('src'); vid.load(); vid.hidden = true; att.hidden = false; barre.hidden = false; drive.classList.add('hidden');
+      v.querySelector('.su-lect-nom').textContent = nomFini(x); barre.firstElementChild.style.width = '0%'; pc.textContent = 'Chargement…';
+      v.querySelector('.voir-n').textContent = liste.length > 1 ? (k + 1) + ' / ' + liste.length : ''; v.querySelector('.voir-p').hidden = v.querySelector('.voir-s').hidden = liste.length < 2;
+      drive.onclick = () => BK.ouvrirLien('https://drive.google.com/file/d/' + encodeURIComponent(x.fid) + '/view');
+      if (!BK.drive.relie()) return rate('Relie d\'abord le Drive pour lire cette vidéo.');
+      try {
+        const u = await film(x, (p, n) => { if (moi !== tour) return; barre.firstElementChild.style.width = Math.round(p * 100) + '%'; pc.textContent = 'Chargement… ' + (p ? Math.round(p * 100) + ' %' : Math.round(n / 1e6) + ' Mo'); }, coupe && coupe.signal);
+        if (moi !== tour || !v.isConnected) return;
+        vid.onerror = () => { if (moi === tour) rate('Cette vidéo ne se lit pas ici (format non reconnu). Exporte-la en .mp4 H.264, ou ouvre-la dans le Drive.'); };
+        vid.src = u; att.hidden = true; vid.hidden = false; vid.play().catch(() => {});
+      } catch (e) { if (moi === tour && v.isConnected) rate('Vidéo introuvable ou Drive injoignable.'); }
+    };
+    const ferme = () => { tour++; if (coupe) try { coupe.abort(); } catch (e) {} document.removeEventListener('keydown', touche, true); vid.pause(); vid.removeAttribute('src'); v.remove(); };
+    const va = d => { k = (k + d + liste.length) % liste.length; montre(); };
+    const touche = e => { if (!v.isConnected) return document.removeEventListener('keydown', touche, true);
+      if (e.key === 'Escape') { if (document.fullscreenElement) return; e.preventDefault(); e.stopPropagation(); ferme(); }
+      else if (e.key === 'ArrowLeft' && liste.length > 1) { e.preventDefault(); e.stopPropagation(); va(-1); }
+      else if (e.key === 'ArrowRight' && liste.length > 1) { e.preventDefault(); e.stopPropagation(); va(1); }
+      else if (e.key === ' ' && !vid.hidden) { e.preventDefault(); e.stopPropagation(); vid.paused ? vid.play().catch(() => {}) : vid.pause(); } };
+    document.addEventListener('keydown', touche, true);
+    v.addEventListener('click', e => { if (e.target === v) ferme(); });
+    v.querySelector('.voir-x').onclick = ferme; v.querySelector('.voir-p').onclick = () => va(-1); v.querySelector('.voir-s').onclick = () => va(1);
+    montre();
   }
 
   // ---------- le formulaire d'un reel déjà rempli : en LECTURE (« ✎ Modifier » pour changer) ; un reel tout neuf : en édition ----------
@@ -277,6 +463,7 @@ BK.module('suivi', function (page) {
 
   function brancher() {
     const z = $('#suListe');
+    brancherOrdre(z, 'l');
     $$('[data-ouv]', z).forEach(b => b.onclick = () => { R.ouvert = R.ouvert === b.dataset.ouv ? null : b.dataset.ouv; BK.regler('suivi.ouvert', R.ouvert || ''); rendre();
       if (R.ouvert) setTimeout(() => { const c = $('.su-c', z); c && c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 60); });
     $$('[data-lien]', z).forEach(i => { i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); });

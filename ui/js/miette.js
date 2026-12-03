@@ -338,7 +338,7 @@ BK.synchro = {
   // les collections connues : on va chercher l'identifiant de leur dossier Drive une fois,
   // sinon un changement venu d'un autre PC dans une collection jamais ouverte passe inaperçu
   COLS: ['morceaux', 'taches', 'evenements', 'tournages', 'reels', 'depenses', 'abonnements',
-         'inventaires', 'exportsaudio', 'config', 'veille', 'propositions', 'renforts', 'ameliorations', 'notesmix', 'activite', 'notesvid', 'partages'],
+         'inventaires', 'exportsaudio', 'reelsfinis', 'config', 'veille', 'propositions', 'renforts', 'ameliorations', 'notesmix', 'activite', 'notesvid', 'partages'],
   async prevenir() {
     if (!BK.drive || !BK.drive.relie()) return;
     const racine = await BK.drive.racine();
@@ -367,11 +367,12 @@ BK.synchro = {
       tournages:    ['tournagesRecharger', 'suiviRecharger'],
       plansfaits:   ['tournagesRecharger'],
       reels:        ['suiviRecharger'],
+      reelsfinis:   ['suiviRecharger'],                          // les reels finis (Reels › Edited)
       exportsaudio: ['suiviRecharger'],
       inventaires:  ['biblioRecharger', 'suiviRecharger'],
       morceaux:     ['biblioRecharger', 'suiviRecharger'],
       veille:       ['agendaRecharger'],
-      config:       ['mediasTags', 'agendaRecharger'],
+      config:       ['mediasTags', 'agendaRecharger', 'suiviOrdre'],
       notesmix:     ['ecouteRecharger', 'biblioRecharger'],      // étiquettes, dispos du Calendrier…
       activite:     ['accueilDerniere', 'journalMaj', 'filMaj'],
       notesvid:     ['notesvidRecharger'],

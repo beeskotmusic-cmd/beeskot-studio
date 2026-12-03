@@ -136,7 +136,7 @@ BK.module('reglages', function (page) {
   // ---------- TIME MACHINE : remettre des fiches comme elles étaient avant une heure donnée ----------
   const COLS_RETOUR = [
     { c: 'morceaux', n: 'Bibliothèque (les morceaux)' }, { c: 'taches', n: 'To-do list' },
-    { c: 'evenements', n: 'Calendrier' }, { c: 'tournages', n: 'Tournages' }, { c: 'reels', n: 'Reels' },
+    { c: 'evenements', n: 'Calendrier' }, { c: 'tournages', n: 'Tournages' }, { c: 'reels', n: 'Reels' }, { c: 'reelsfinis', n: 'Reels : Edited' },
     { c: 'depenses', n: 'Budget : dépenses' }, { c: 'abonnements', n: 'Budget : abonnements' },
     { c: 'exportsaudio', n: 'Slice : les exports' }, { c: 'notesmix', n: 'Écoute : les notes sur les mix' }, { c: 'partages', n: 'Notes et retours : les liens externes' },
     { c: 'inventaires', n: 'Fichiers repérés sur les PC' }, { c: 'config', n: 'Étiquettes et réglages partagés' },
