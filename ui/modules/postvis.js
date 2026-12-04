@@ -59,7 +59,7 @@ BK.module('postvis', function (page) {
             <div class="box"><span class="lb">Recadrer et couleur</span>
               <div class="pv-tab">
                 <span class="eng">Cadrage</span>
-                <div class="pv-seg"><button id="pvEntier" title="Voir toute la photo, avec des bandes noires">⤢ Entière</button><button id="pvRemplir" title="La photo remplit le cadre, les bords sont coupés">⤡ Remplir</button><button id="pvCentre" title="Remettre au centre, sans zoom">⊙ Centrer</button><button id="pvDeux" title="Couper la photo en deux images qui se suivent (effet panorama quand on swipe)">✂ En deux</button></div>
+                <div class="pv-seg"><button id="pvEntier" title="Voir toute la photo, avec des bandes noires">⤢ Entière</button><button id="pvRemplir" title="La photo remplit le cadre, les bords sont coupés">⤡ Remplir</button><button id="pvCentre" title="Remettre au centre, sans zoom">⊙ Centrer</button><button id="pvDeux" title="Couper la photo en 2, 3, 4… images qui se suivent (effet panorama quand on swipe)">✂ Couper ▾</button></div>
                 <span class="eng">Tourner</span>
                 <div class="pv-ligne pv-rot"><button class="btn xs" id="pvRotG" title="Un quart de tour à gauche">⟲ 90°</button>
                   <input type="range" id="pvRot" min="-180" max="180" step="1" value="0" title="Pencher la photo (double-clic : remettre droit)"><span class="vfd" id="pvRotV">0°</span>
@@ -102,10 +102,12 @@ BK.module('postvis', function (page) {
   const msg = t => $('#pvMsg').textContent = String(t).toUpperCase().slice(0, 90);
   const cv = $('#pvCanvas'), ecran = $('#pvEcran'), c2 = cv.getContext('2d');
   let r = null;
-  // une case du carrousel : une photo, ou une moitié d'une photo coupée en deux ({ pano: la photo, part: 0 ou 1 })
+  // une case du carrousel : une photo, ou un morceau d'une photo coupée en n ({ pano: la photo, part: 0 à n-1, n })
   const src = w => w && (w.pano || w), W = () => P.slides[P.i];
+  const nb = w => w && w.pano ? (w.n || 2) : 1;                    // en combien de cases la photo est coupée (1 = pas coupée)
+  const COUPES = [2, 3, 4, 5, 6];
   const F = () => FORMATS[P.format], S = () => src(W());
-  let rP = null;                                                   // le moteur deux fois plus large, pour les photos coupées en deux
+  let rP = {};                                                     // les moteurs n fois plus larges, pour les photos coupées (un par n)
 
   // le téléphone tient toujours dans la fenêtre (story 9:16 comprise) : la hauteur libre décide de la taille de l'écran
   function taille() {
@@ -118,7 +120,7 @@ BK.module('postvis', function (page) {
   new ResizeObserver(() => { const sc = $('.rv-scene', page); if (sc && sc.clientHeight > 0) taille(); }).observe($('.rv-scene', page));
   function moteur() {
     const f = F(), k = 0.5; cv.width = Math.round(f.L * k); cv.height = Math.round(f.H * k);
-    r = BK.rendu.creer(cv.width, cv.height); r.lut(P.lut); r.reglages(P.regl); rP = null;
+    r = BK.rendu.creer(cv.width, cv.height); r.lut(P.lut); r.reglages(P.regl); rP = {};
     ecran.style.aspectRatio = `${f.L} / ${f.H}`;
     taille();
     $('#pvFmtH').textContent = f.nom.split(' ').pop(); $$('#pvFmt .chip').forEach(c => c.classList.toggle('on', c.dataset.f === P.format));
@@ -147,24 +149,24 @@ BK.module('postvis', function (page) {
   function dessiner() {
     const w = W(), s = S(); $('#pvVide').classList.toggle('hidden', !!s);
     if (!s) { c2.clearRect(0, 0, cv.width, cv.height); return; }
-    $('#pvDeux').innerHTML = w.pano ? '⛓ Réunir' : '✂ En deux';
-    if (w.pano) {                                                   // la grande image (deux cases de large) est dessinée en entier, puis on montre sa moitié : raccord parfait
-      const g = panoRendu(rP || (rP = BK.rendu.creer(cv.width * 2, cv.height)), s, cv.width * 2, cv.height, 0, P.slides.indexOf(w) - w.part);
+    $('#pvDeux').innerHTML = w.pano ? '✂ En ' + nb(w) + ' ▾' : '✂ Couper ▾';
+    if (w.pano) {                                                   // la grande image (n cases de large) est dessinée en entier, puis on montre son morceau : raccord parfait
+      const n = nb(w), g = panoRendu(rP[n] || (rP[n] = BK.rendu.creer(cv.width * n, cv.height)), s, cv.width * n, cv.height, 0, P.slides.indexOf(w) - w.part);
       c2.clearRect(0, 0, cv.width, cv.height); c2.drawImage(g, w.part * cv.width, 0, cv.width, cv.height, 0, 0, cv.width, cv.height);
       $('#pvZoom').value = (s.zoom - 100) + ' %'; return;
     }
     r.dessiner(tournee(s), { zoom: s.zoom / 100, x: s.x, y: s.y }, (P.force ?? 100) / 100, '', P.voile ? { type: P.voile, t: 0, k: (P.voileK ?? 100) / 100 } : null); BK.rendu.cadre(c2, r.sortie, cv.width, cv.height, P.cadre || '', P.cadreT ?? 40, P.i);
     $('#pvZoom').value = (s.zoom - 100) + ' %';
   }
-  // une photo coupée en deux : moteur 2× large, couleur + effet + cadre sur l'image entière (un seul rendu pour les deux moitiés)
+  // une photo coupée en n : moteur n× large, couleur + effet + cadre sur l'image entière (un seul rendu pour tous les morceaux)
   function panoRendu(m, s, L, H, t, graine) {
     if (m._lut !== P.lut) { m.lut(P.lut); m._lut = P.lut; } m.reglages(P.regl);
     m.dessiner(tournee(s), { zoom: s.zoom / 100, x: s.x, y: s.y }, (P.force ?? 100) / 100, '', P.voile ? { type: P.voile, t, k: (P.voileK ?? 100) / 100 } : null);
     const g = m._g || (m._g = document.createElement('canvas')); g.width = L; g.height = H;
     BK.rendu.cadre(g.getContext('2d'), m.sortie, L, H, P.cadre || '', P.cadreT ?? 40, graine); return g;
   }
-  // les blocs : une photo coupée en deux bouge et s'efface en entier
-  const bloc = k => { const w = P.slides[k]; return w && w.pano ? [k - w.part, 2] : [k, 1]; };
+  // les blocs : une photo coupée bouge et s'efface en entier
+  const bloc = k => { const w = P.slides[k]; return w && w.pano ? [k - w.part, nb(w)] : [k, 1]; };
   function majTout() {
     try { majRot(); } catch (e) {}
     $('#pvNb').textContent = String(P.slides.length).padStart(2, '0');
@@ -173,8 +175,8 @@ BK.module('postvis', function (page) {
     $('#pvNum').textContent = P.slides.length > 1 ? `${P.i + 1}/${P.slides.length}` : '';
     $('#pvPoints').innerHTML = P.slides.length > 1 ? P.slides.map((_, k) => `<i class="${k === P.i ? 'on' : ''}"></i>`).join('') : '';
     $('#pvPrec').classList.toggle('hidden', P.i <= 0); $('#pvSuiv').classList.toggle('hidden', P.i >= P.slides.length - 1);
-    $('#pvBande').innerHTML = P.slides.map((w, k) => { const s = src(w);
-      return `<div class="pv-mini${k === P.i ? ' on' : ''}${w.pano ? ' pano p' + w.part : ''}" draggable="true" data-k="${k}" style="background-image:url(${s.url})" title="${w.pano ? 'Photo coupée en deux (' + (w.part ? 'droite' : 'gauche') + ')' : ''}">
+    $('#pvBande').innerHTML = P.slides.map((w, k) => { const s = src(w), n = nb(w), bout = w.pano ? (w.part === 0 ? 'p0' : w.part === n - 1 ? 'p1' : 'pm') : '';
+      return `<div class="pv-mini${k === P.i ? ' on' : ''}${w.pano ? ' pano ' + bout : ''}" draggable="true" data-k="${k}" style="background-image:url(${s.url})${w.pano ? ';background-position:' + Math.round(w.part / (n - 1) * 100) + '% center' : ''}" title="${w.pano ? 'Photo coupée en ' + n + ' (morceau ' + (w.part + 1) + '/' + n + ')' : ''}">
         <span class="pv-n">${k + 1}</span><span class="pv-mb"><button data-g="${k}">‹</button><button data-d="${k}">›</button><button data-x="${k}">✕</button></span></div>`; }).join('')
       || '<span class="nt">Aucune photo pour l\'instant.</span>';
     $$('.pv-mini').forEach(el => el.onclick = e => { if (e.target.closest('button')) return; P.i = +el.dataset.k; majTout(); });
@@ -192,20 +194,33 @@ BK.module('postvis', function (page) {
     $$('[data-x]', $('#pvBande')).forEach(b => b.onclick = () => { const [a, n] = bloc(+b.dataset.x); URL.revokeObjectURL(src(P.slides[a]).url); P.slides.splice(a, n); P.i = Math.min(P.i, P.slides.length - 1); P.i = Math.max(0, P.i); majTout(); });
     dessiner();
   }
-  function deposer(k, cible, apres) {                               // la photo (ou le bloc « en deux ») k va avant / après la photo cible
+  function deposer(k, cible, apres) {                               // la photo (ou le bloc d'une photo coupée) k va avant / après la photo cible
     const [a, n] = bloc(k), [ta, tn] = bloc(cible); if (ta === a) return;
     let ou = apres ? ta + tn : ta; const moi = P.slides.splice(a, n); if (ou > a) ou -= n;
     P.slides.splice(ou, 0, ...moi); P.i = ou + (k - a); majTout(); }
-  function bouger(k, d) {                                          // un bloc (photo, ou photo coupée en deux) passe de l'autre côté du bloc voisin
+  function bouger(k, d) {                                          // un bloc (photo, ou photo coupée) passe de l'autre côté du bloc voisin
     const [a, n] = bloc(k), voisin = d < 0 ? a - 1 : a + n; if (voisin < 0 || voisin >= P.slides.length) return;
     const [va, vn] = bloc(voisin), moi = P.slides.splice(a, n), ou = d < 0 ? va : va + vn - n;
     P.slides.splice(ou, 0, ...moi); P.i = ou + (k - a); majTout(); }
-  // ✂ En deux / ⛓ Réunir
-  $('#pvDeux').onclick = () => { const w = W(); if (!w) return;
-    const [a] = bloc(P.i), s = src(w);
-    if (w.pano) { P.slides.splice(a, 2, s); s.zoom = cadrageDepart(tournee(s)); s.x = s.y = 0; P.i = a; majTout(); return msg('Photo réunie'); }
-    s.zoom = cadrageDepart(tournee(s), 2); s.x = s.y = 0; P.slides.splice(a, 1, { pano: s, part: 0 }, { pano: s, part: 1 }); P.i = a;
-    majTout(); msg('Coupée en deux : glisse et zoome, les deux moitiés suivent'); };
+  // ✂ Couper ▾ : un petit menu (en 2, 3, 4, 5, 6 · ⛓ Réunir)
+  const morceaux = (s, n) => Array.from({ length: n }, (_, part) => ({ pano: s, part, n }));
+  function couper(n) { const w = W(); if (!w) return;
+    const [a, avant] = bloc(P.i), s = src(w);
+    if (n === nb(w)) return;
+    if (n === 1) { P.slides.splice(a, avant, s); s.zoom = cadrageDepart(tournee(s)); s.x = s.y = 0; P.i = a; majTout(); return msg('Photo réunie'); }
+    s.zoom = cadrageDepart(tournee(s), n); s.x = s.y = 0; P.slides.splice(a, avant, ...morceaux(s, n)); P.i = a;
+    majTout(); msg('Coupée en ' + n + ' : glisse et zoome, tous les morceaux suivent'); }
+  $('#pvDeux').onclick = e => { const w = W(); if (!w) return msg('Ajoute d\'abord une photo');
+    $$('.md-menu').forEach(m => m.remove());
+    const n = nb(w), l = [...COUPES.map(k => ['✂ En ' + k + ' images', k, k === n ? 'on' : '']), ...(w.pano ? [null, ['⛓ Réunir (une seule photo)', 1, '']] : [])];
+    const m = document.createElement('div'); m.className = 'md-menu pv-couper';
+    m.innerHTML = '<span class="md-menu-t">Couper la photo (panorama)</span>' + l.map((x, i) => x === null ? '<span class="md-menu-sep"></span>' : `<button data-a="${i}"${x[2] ? ' class="' + x[2] + '"' : ''}>${x[0]}</button>`).join('');
+    document.body.appendChild(m); const b = e.currentTarget.getBoundingClientRect();
+    m.style.left = Math.max(6, Math.min(b.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(6, Math.min(b.bottom + 4, innerHeight - m.offsetHeight - 8)) + 'px';
+    const fermer = () => { m.remove(); document.removeEventListener('pointerdown', ferme, true); document.removeEventListener('keydown', ferme, true); };
+    const ferme = ev => { if (ev.type === 'keydown' ? ev.key === 'Escape' : !m.contains(ev.target)) fermer(); };
+    m.onclick = ev => { const x = ev.target.closest('button[data-a]'); if (!x) return; fermer(); couper(l[+x.dataset.a][1]); };
+    setTimeout(() => { document.addEventListener('pointerdown', ferme, true); document.addEventListener('keydown', ferme, true); }, 0); };
 
   // ---------- ajouter des photos ----------
   function ajouter(fichiers) {
@@ -265,7 +280,7 @@ BK.module('postvis', function (page) {
   // ---------- recadrer : glisser l'image, zoom à la souris ----------
   let d0 = null;
   ecran.addEventListener('pointerdown', e => { const s = S(); if (!s || e.target.closest('button')) return; d0 = { x: e.clientX, y: e.clientY, sx: s.x, sy: s.y }; ecran.setPointerCapture(e.pointerId); });
-  ecran.addEventListener('pointermove', e => { if (!d0) return; const s = S(), b = ecran.getBoundingClientRect(); s.x = d0.sx + (e.clientX - d0.x) / (b.width * (W().pano ? 2 : 1)) * 100; s.y = d0.sy + (e.clientY - d0.y) / b.height * 100; dessiner(); });
+  ecran.addEventListener('pointermove', e => { if (!d0) return; const s = S(), b = ecran.getBoundingClientRect(); s.x = d0.sx + (e.clientX - d0.x) / (b.width * nb(W())) * 100; s.y = d0.sy + (e.clientY - d0.y) / b.height * 100; dessiner(); });
   ecran.addEventListener('pointerup', () => d0 = null);
   const champ = $('#pvZoom'); champ.readOnly = true; let zg = null;
   const zoom = z => { const s = S(); if (!s) return; s.zoom = Math.round(Math.max(10, Math.min(400, z))); dessiner(); };
@@ -287,13 +302,13 @@ BK.module('postvis', function (page) {
   fc.addEventListener('blur', () => { if (fc.readOnly) return; fc.readOnly = true; const v = parseFloat(fc.value.replace(',', '.')); force(isNaN(v) ? P.force : v); });
   fc.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') return fc.blur(); if (fc.readOnly && /^[-+\d]$/.test(e.key)) { fc.readOnly = false; fc.value = ''; } });
   fc.addEventListener('wheel', e => { e.preventDefault(); force(P.force - Math.sign(e.deltaY) * 5); }, { passive: false });
-  $('#pvEntier').onclick = () => { const s = S(); if (!s) return; s.zoom = zoomEntier(tournee(s), W().pano ? 2 : 1); s.x = 0; s.y = 0; dessiner(); majTout(); msg('Photo entière'); };
+  $('#pvEntier').onclick = () => { const s = S(); if (!s) return; s.zoom = zoomEntier(tournee(s), nb(W())); s.x = 0; s.y = 0; dessiner(); majTout(); msg('Photo entière'); };
   $('#pvRemplir').onclick = () => { const s = S(); if (!s) return; s.zoom = 100; s.x = 0; s.y = 0; dessiner(); majTout(); msg('La photo remplit le cadre'); };
   $('#pvCentre').onclick = () => { const s = S(); if (!s) return; s.x = s.y = 0; s.zoom = 100; dessiner(); };
   const angle = s => { let a = ((s.rot || 0) % 360 + 360) % 360; return a > 180 ? a - 360 : a; };
   const majRot = () => { const s = S(), a = s ? angle(s) : 0; $('#pvRot').value = a; $('#pvRotV').textContent = a + '°'; };
   const poserRot = (a, quart) => { const s = S(); if (!s) return; s.rot = ((Math.round(a) % 360) + 360) % 360; s._tour = null;
-    if (quart) { if (s.zoom < 100) s.zoom = zoomEntier(tournee(s), W().pano ? 2 : 1); s.x = 0; s.y = 0; }
+    if (quart) { if (s.zoom < 100) s.zoom = zoomEntier(tournee(s), nb(W())); s.x = 0; s.y = 0; }
     majRot(); dessiner(); };
   $('#pvRot').oninput = e => poserRot(+e.target.value);
   $('#pvRot').onchange = () => { majTout(); msg('Photo penchée : ' + angle(S() || {}) + '°'); };
@@ -351,7 +366,7 @@ BK.module('postvis', function (page) {
 
   // ---------- format, légende, nom ----------
   $$('#pvFmt .chip').forEach(c => c.onclick = () => { P.format = c.dataset.f; BK.regler('pv.format', P.format); moteur();
-    for (const w of P.slides) { const s = src(w); if (w.part !== 1 && s.zoom <= 100) s.zoom = cadrageDepart(tournee(s), w.pano ? 2 : 1); }      // on change de cadre : on ne coupe pas la photo sans le dire
+    for (const w of P.slides) { const s = src(w); if (!w.part && s.zoom <= 100) s.zoom = cadrageDepart(tournee(s), nb(w)); }      // on change de cadre : on ne coupe pas la photo sans le dire
     dessiner(); majTout(); });
   $('#pvLeg').oninput = e => { P.legende = e.target.value; $('#pvLegAff').textContent = P.legende.split('\n')[0] || 'La légende du post…'; };
   $('#pvLeg').addEventListener('keydown', e => e.stopPropagation());
@@ -386,11 +401,11 @@ BK.module('postvis', function (page) {
   $('#pvExport').onclick = async () => {
     const b = $('#pvExport'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Export…';
     try {
-      const f = F(), rr = BK.rendu.creer(f.L, f.H); rr.lut(P.lut); rr.reglages(P.regl); const faits = []; let rrP = null, grand = null;
+      const f = F(), rr = BK.rendu.creer(f.L, f.H); rr.lut(P.lut); rr.reglages(P.regl); const faits = []; const rrP = {}; let grand = null;
       for (let k = 0; k < P.slides.length; k++) {
         const w = P.slides[k], s = src(w), fin = document.createElement('canvas'); fin.width = f.L; fin.height = f.H;   // la photo dans son cadre (s'il y en a un)
-        if (w.pano) {                                                // coupée en deux : la grande image une seule fois (sur la 1re moitié), puis chaque moitié
-          if (w.part === 0) grand = panoRendu(rrP || (rrP = BK.rendu.creer(f.L * 2, f.H)), s, f.L * 2, f.H, k * 0.37, k);
+        if (w.pano) {                                                // coupée en n : la grande image une seule fois (sur le 1er morceau), puis chaque morceau
+          const n = nb(w); if (w.part === 0) grand = panoRendu(rrP[n] || (rrP[n] = BK.rendu.creer(f.L * n, f.H)), s, f.L * n, f.H, k * 0.37, k);
           fin.getContext('2d').drawImage(grand, w.part * f.L, 0, f.L, f.H, 0, 0, f.L, f.H);
         } else {
           rr.dessiner(tournee(s), { zoom: s.zoom / 100, x: s.x, y: s.y }, (P.force ?? 100) / 100, '', P.voile ? { type: P.voile, t: k * 0.37, k: (P.voileK ?? 100) / 100 } : null);   // l'effet vintage : un peu différent sur chaque photo
@@ -436,8 +451,8 @@ BK.module('postvis', function (page) {
         msg(`Envoi des photos dans le Drive ${++n}…`); dos = dos || await BK.drive.chemin(['posts-photos', id]);
         const blob = s.file || await (await fetch(s.url)).blob();
         s.driveId = (await BK.drive.envoyerBlob(blob, s.nom || 'photo.jpg', dos)).id; await BK.audio.pause(); }
-      const photos = []; for (const w of P.slides) { if (w.part === 1) continue; const s = src(w);
-        photos.push({ d: s.driveId, nom: s.nom, zoom: s.zoom, x: s.x, y: s.y, rot: s.rot || 0, deux: !!w.pano }); }
+      const photos = []; for (const w of P.slides) { if (w.part) continue; const s = src(w);   // une photo coupée : une seule fois (« deux » = coupée, « n » = en combien)
+        photos.push({ d: s.driveId, nom: s.nom, zoom: s.zoom, x: s.x, y: s.y, rot: s.rot || 0, deux: !!w.pano, ...(w.pano ? { n: nb(w) } : {}) }); }
       const fiche = { id, nom: P.nom, par: BK.reglage('nomPc', '') || '', t: new Date().toISOString(), format: P.format, legende: P.legende || '',
         sujet: $('#pvSujet').value || '', preset: P.preset ?? null, presetModifie: !!P.presetModifie, filtre: P.lutNom || '', force: P.force ?? 100,
         voile: P.voile || '', voileK: P.voileK ?? 100, cadre: P.cadre || '', cadreT: P.cadreT ?? 40, regl: { ...P.regl }, photos, vignette: vignette() };
@@ -452,7 +467,7 @@ BK.module('postvis', function (page) {
     const date = t => { try { return new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
     z.innerHTML = l.length ? `<div class="pv-enr-l">${l.map(f => `<div class="pv-enr-c${f.id === P.idPost ? ' on' : ''}">
         <div class="pv-enr-v" style="background-image:url(${f.vignette || ''})"></div>
-        <b>${esc(f.nom)}</b><span class="nt">${(f.photos || []).reduce((a, x) => a + (x.deux ? 2 : 1), 0)} photo(s) · ${esc(f.par || '?')} · ${date(f.t)}</span>
+        <b>${esc(f.nom)}</b><span class="nt">${(f.photos || []).reduce((a, x) => a + (x.deux ? (x.n || 2) : 1), 0)} photo(s) · ${esc(f.par || '?')} · ${date(f.t)}</span>
         <div class="pv-enr-b"><button class="btn sm pri" data-ouvrir="${esc(f.id)}">Ouvrir</button><button class="btn sm" data-suppr="${esc(f.id)}" title="Retirer de la liste (rangé dans la corbeille du Drive)">✕</button></div></div>`).join('')}</div>`
       : '<span class="nt">Aucun post enregistré. Dans « Créer », clique « Enregistrer pour plus tard ».</span>';
     $$('[data-ouvrir]', z).forEach(b => b.onclick = () => ouvrirPost(l.find(f => f.id === b.dataset.ouvrir)));
@@ -464,7 +479,7 @@ BK.module('postvis', function (page) {
     if (!f) return;
     if (P.slides.length && P.idPost !== f.id && !(await BK.confirmer('Remplacer le post en cours par « ' + f.nom + ' » ?'))) return;
     vue('creer'); msg('Ouverture de « ' + f.nom + ' »…');
-    for (const w of P.slides) if (w.part !== 1) URL.revokeObjectURL(src(w).url);
+    for (const w of P.slides) if (!w.part) URL.revokeObjectURL(src(w).url);
     P.slides = []; P.i = 0;
     P.format = FORMATS[f.format] ? f.format : 'portrait'; moteur();
     P.enPreset = true;
@@ -484,7 +499,7 @@ BK.module('postvis', function (page) {
       try { const blob = new Blob([await BK.drive.telecharger(x.d)]), url = URL.createObjectURL(blob), img = new Image();
         await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
         const s = { img, url, nom: x.nom, zoom: x.zoom ?? 100, x: x.x || 0, y: x.y || 0, rot: x.rot || 0, driveId: x.d, file: null };
-        if (x.deux) P.slides.push({ pano: s, part: 0 }, { pano: s, part: 1 }); else P.slides.push(s);
+        if (x.deux) P.slides.push(...morceaux(s, x.n || 2)); else P.slides.push(s);
       } catch (e) { msg('Photo introuvable dans le Drive : ' + x.nom); }
       await BK.audio.pause();
     }

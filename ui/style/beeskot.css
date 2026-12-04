@@ -1956,8 +1956,9 @@ body.bas-cache .rainure-bas .languette{width:auto;padding:0 12px}
 /* ---------- Social Photo : preset affiché, photo coupée en deux, posts enregistrés ---------- */
 #pvPreset.pv-preset-on{color:#ffd48e;box-shadow:inset 0 0 0 1px #c48f22}
 .pv-mini.pano{background-size:auto 100%!important}
-.pv-mini.pano.p0{background-position:left center!important;border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-4px}
-.pv-mini.pano.p1{background-position:right center!important;border-top-left-radius:0;border-bottom-left-radius:0}
+.pv-mini.pano.p0{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-4px}
+.pv-mini.pano.p1{border-top-left-radius:0;border-bottom-left-radius:0}
+.pv-mini.pano.pm{border-radius:0;margin-right:-4px}
 .pv-mini.pano::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#e8b84a,#c48f22)}
 .pv-enr{overflow:auto}
 .pv-enr-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;align-content:start}

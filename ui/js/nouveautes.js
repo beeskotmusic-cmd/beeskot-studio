@@ -3,6 +3,10 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.167', titre: 'Social Photo : couper une photo en 3, 4, 5, 6', l: [
+    ['✂', 'Social Photo : « ✂ Couper ▾ » coupe une photo en 2, 3, 4, 5 ou 6 images qui se suivent quand on swipe (panorama, raccords invisibles).'],
+    ['⛓', 'Sur une photo déjà coupée : le même menu change le nombre de morceaux, ou ⛓ Réunir.'],
+  ] },
   { v: '0.9.166', titre: 'Reels : clic droit sur une carte', l: [
     ['🎬', 'Reels › Suivi : clic droit sur une carte = les actions importantes : ouvrir la fiche, lire ou ajouter la vidéo finie, ouvrir dans le Drive, délier, changer l\'image, supprimer le reel.'],
     ['✕', 'Supprimer un reel : clic droit → « Supprimer le reel » (confirmation ; Ctrl+Z le ramène ; sa vidéo reste dans le Drive).'],
@@ -959,7 +963,7 @@ BK.TUTO = [
       ['Régler une photo', 'Clique-la dans la bande → Cadrage (Entière, Remplir, Centrer), Zoom (glisse la souris sur la case), glisse l\'image dans l\'aperçu pour la déplacer. Double-clic sur un réglage (zoom, contraste, lumière, saturation, intensité, taille du cadre) = sa valeur par défaut ; tape un chiffre pour l\'écrire.'],
       ['Mettre une couleur ou un effet', 'Preset : un menu de looks tout prêts (Été 70, Souvenir Polaroid, Super 8, Diapo 70, Coucher de soleil, Vieux sépia…) qui règle couleur, effet, contraste, lumière, saturation et cadre d\'un coup ; tu peux tout retoucher après. Si tu avais déjà réglé des choses à la main, le logiciel te demande avant de les remplacer. Réglages : contraste, lumière, saturation (glisse la souris sur la case). Couleur : un filtre ou ta LUT, avec son intensité. Effet : vintage, délavé années 70, Polaroid, Super 8, sépia, noir et blanc, fuites de lumière (orange, dorée, rose), pellicule brûlée, halo, grain, VHS… À côté, Intensité : de 0 % (rien) à 100 % (plein effet). L\'effet va sur toutes les photos du carrousel. Cadre : la photo posée dans un Polaroid, une vieille photo, une pellicule 35 mm, un négatif scanné ou une diapositive ; Taille : un cadre fin ou épais.'],
       ['Garder le preset en vue', 'Le preset choisi reste écrit dans la case. Si tu retouches un réglage ensuite, il devient « (modifié) ».'],
-      ['Couper une photo en deux (panorama)', 'Clique la photo dans la bande → ✂ En deux : elle devient deux images qui se suivent quand on swipe. Zoom, glisser, preset, couleur, effet et cadre vont sur la grande image entière : le raccord est invisible. ⛓ Réunir pour revenir à une seule photo. Les deux moitiés bougent et s\'effacent ensemble.'],
+      ['Couper une photo en plusieurs (panorama)', 'Clique la photo dans la bande → ✂ Couper ▾ → En 2, 3, 4, 5 ou 6 images : elles se suivent quand on swipe. Zoom, glisser, preset, couleur, effet et cadre vont sur la grande image entière : le raccord est invisible. Sur une photo déjà coupée, le même menu change le nombre de morceaux ou ⛓ Réunir pour revenir à une seule photo. Les morceaux bougent et s\'effacent ensemble.'],
       ['Enregistrer un post pour plus tard', 'En bas, 💾 Enregistrer pour plus tard : photos, ordre, réglages et légende vont dans le Drive BEESKOT. En haut, « Posts enregistrés » : tout le groupe les retrouve, Ouvrir pour continuer, ✕ pour retirer (rangé dans la corbeille). Réenregistrer un post ouvert le met à jour.'],
       ['Trouver une légende', '✨ Idées de légende : Miette en propose. Copier la légende pour la coller sur Instagram.'] ],
     astuces: [ 'Tourner : la molette pour pencher la photo (double-clic = droite), ⟲ / ⟳ pour un quart de tour.', 'Sans photo, le téléphone montre une photo du groupe un peu effacée, pour voir le rendu : clique dessus pour ajouter tes photos.' ] },
