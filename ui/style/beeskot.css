@@ -496,7 +496,7 @@ a.lien{color:var(--mus);text-decoration:none}a.lien:hover{text-decoration:underl
 
 /* Bibliothèque : photo du morceau + lecteur */
 .fiche-haut{display:flex;align-items:stretch;gap:0}
-.fiche-photo{flex:none;width:76px;margin:8px 0 8px 10px;border:0;border-radius:5px;cursor:pointer;background:#0a0604 center/cover no-repeat;
+.fiche-photo{flex:none;align-self:center;width:76px;height:76px;margin:8px 0 8px 10px;border:0;border-radius:5px;cursor:pointer;background:#0a0604 center/cover no-repeat;
   box-shadow:inset 0 0 0 1px rgba(239,230,210,.16),0 3px 6px rgba(0,0,0,.4);color:rgba(239,230,210,.35);font-size:22px;aspect-ratio:1}
 .fiche-photo.vide{border:1px dashed rgba(239,230,210,.25);box-shadow:none}
 .fiche-photo:hover{box-shadow:0 0 0 2px #ffb23e}
@@ -977,7 +977,7 @@ body.dropping main>section:not(.hidden) .box.pick::after{content:none!important;
 .to-refs-l{display:flex;flex-wrap:wrap;gap:6px}
 .to-ref{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:4px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(239,230,210,.12);font-size:11.5px}
 .to-ref a{color:var(--ink);text-decoration:none}.to-ref a:hover{color:#ffb23e}
-.to-ref .md-x{position:static;width:16px;height:16px;font-size:10px}
+.to-ref .md-x{position:static;width:16px;height:16px;font-size:10px;opacity:.6}.to-ref:hover .md-x,.to-ref .md-x:focus{opacity:1}
 .to-refs-add{display:grid;grid-template-columns:2fr 1.4fr auto;gap:6px;align-items:center}
 
 /* une couleur par étiquette */

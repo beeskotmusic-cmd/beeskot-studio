@@ -321,7 +321,7 @@ html.tel .tel-lect{position:fixed;inset:0;z-index:70;display:flex;flex-direction
 html.tel .tel-lect.ouvert{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.23,1,.32,1)}
 html.tel .tel-lect-tete{flex:none;height:46px;display:flex;align-items:center;justify-content:center;position:relative;font:600 11px/1 Jost,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
 html.tel .tel-lect-x{position:absolute;left:-12px;top:1px;width:44px;height:44px;border:0;background:none;color:#efe4cc;display:flex;align-items:center;justify-content:center;border-radius:8px}
-html.tel .tel-lect-po{flex:0 1 300px;min-height:90px;border-radius:12px;background:#1a110a center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(239,228,204,.18),0 10px 26px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+html.tel .tel-lect-po{flex:none;align-self:center;width:min(100%,300px,38vh);aspect-ratio:1;border-radius:12px;background:#1a110a center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(239,228,204,.18),0 10px 26px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
 html.tel .tel-lect-po img{width:46%;opacity:.55}
 html.tel .tel-lect-po.photo img{display:none}
 html.tel .tel-lect-ti{margin-top:18px;font:600 20px/1.2 Jost,sans-serif;letter-spacing:.06em;text-transform:uppercase;overflow-wrap:anywhere}
