@@ -3,6 +3,9 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.169', titre: 'Nouveau morceau : on peut écrire', l: [
+    ['✏️', 'Bibliothèque › Nouveau morceau : le champ du nom laisse de nouveau écrire (les lettres étaient bloquées).'],
+  ] },
   { v: '0.9.168', titre: 'Pochettes carrées, références à retirer', l: [
     ['🖼', 'Bibliothèque : la pochette d\'un morceau est maintenant bien carrée, elle n\'est plus coupée sur les côtés.'],
     ['📱', 'Téléphone : dans le lecteur en grand, la pochette est carrée et entière.'],

@@ -620,7 +620,7 @@ BK.module('biblio', function (page) {
   BK.ecouteExt && BK.ecouteExt.plusTard();                                              // les liens d'écoute suivent la ★ du moment
   $('#biAjout').onclick = async () => { const n = $('#biNom').value.trim(); if (!n) return;
     B.morceaux.push(await BK.db.ecrire('morceaux', { nom: n, statut: 'chantier', fait: 0 })); $('#biNom').value = ''; B.vue = 'chantier'; msg('Fiche créée'); rendre(); };
-  $('#biNom').onkeydown = e => e.key === 'Enter' && $('#biAjout').click();
+  $('#biNom').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('#biAjout').click(); };
 
   function rendreDossiers() {
     const l = BK.inv.dossiers();
