@@ -2490,3 +2490,4 @@ html:not(.tel) .tt-ordre{display:none!important}
 /* Reels : le menu du clic droit sur une carte (l'action qui supprime est en rouge) */
 .su-menu button.danger{color:#ff8a6a}
 .su-menu button.danger:hover{background:rgba(255,90,60,.16)}
+#suFiltre button.depot{outline:2px dashed var(--su-acc,#ffb23e);outline-offset:2px}

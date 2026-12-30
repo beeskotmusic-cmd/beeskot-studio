@@ -30,7 +30,7 @@ BK.module('suivi', function (page) {
     <div class="cols">
       <section class="pane vit">
         <div class="ligne-titre">
-          <div class="seg" id="suFiltre"><button data-f="edited" title="Les reels finis (la vidéo montée)">Edited</button><button data-f="encours">En cours</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
+          <div class="seg" id="suFiltre"><button data-f="edited" title="Les reels finis (la vidéo montée)">Edited</button><button data-f="finis" title="Les reels terminés, pas encore publiés">Finis</button><button data-f="encours">En cours</button><button data-f="tout">Tous</button><button data-f="publie">Publiés</button></div>
           <button class="btn sm pri hidden" id="suFini" style="margin-left:auto" title="Ajoute une vidéo finie : la fenêtre Médias s'ouvre (Drive ou ce PC)">+ Reel fini</button>
           <button class="btn sm miette-aide" id="suMiette" style="margin-left:auto" title="Miette relit Discord et crée une carte pour chaque reel dont vous avez parlé (en vert : à valider)">Chercher les reels</button>
           <button class="btn sm" id="suImport" title="Crée une carte pour chaque reel des fiches de tournage">📋 Depuis les tournages</button>
@@ -100,7 +100,7 @@ BK.module('suivi', function (page) {
     const choisi = R.ouvert === r.id;
     const img = imageDe(r);
     const pas = r.passage || (a && a.duree ? { debut: a.debut || 0, fin: (a.debut || 0) + a.duree } : null);
-    const fini = r.fini && r.fini.fid, joue = fini && R.filtre === 'edited';     // relié à sa vidéo finie ; dans Edited, un clic sur la carte la joue (la fiche : 📄)
+    const fini = r.fini && r.fini.fid, joue = fini && (R.filtre === 'edited' || R.filtre === 'finis');     // relié à sa vidéo finie ; dans Edited, un clic sur la carte la joue (la fiche : 📄)
     return `<button class="su-aff${choisi ? ' on' : ''}${r.miette ? ' mi-prop' : ''}${r.statut === 'publie' ? ' sorti' : ''}${joue ? ' su-fini' : ''}" ${joue ? 'data-joue' : 'data-ouv'}="${r.id}" data-id="${r.id}" data-ord="l"
         ${fini ? `data-fid="${esc(r.fini.fid)}" data-secours="${esc(img)}"` : BK.img.bg(img) + ` data-mdimg="${(md.find(f => /^image\//.test(f.mimeType || '')) || {}).id || ''}" data-vid="${(md.find(f => /^video\//.test(f.mimeType || '')) || {}).id || ''}"`}
         title="${esc(r.titre || 'Reel')}${joue ? ' · clic : lire en plein écran' : ''}">
@@ -194,15 +194,15 @@ BK.module('suivi', function (page) {
     const fin = R.filtre === 'edited', relie = r => !!(r.fini && r.fini.fid);
     $('#suFini').classList.toggle('hidden', !fin); $('#suMiette').classList.toggle('hidden', fin); $('#suImport').classList.toggle('hidden', fin);
     // En cours : pas encore de vidéo finie · Edited : la vidéo finie est reliée (et les vidéos « à relier ») · Publiés : sortis · Tous : tous les reels
-    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : fin ? relie(r) && r.statut !== 'publie' : r.statut !== 'publie' && !relie(r);
+    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : R.filtre === 'finis' ? r.termine && r.statut !== 'publie' : fin ? relie(r) && !r.termine && r.statut !== 'publie' : r.statut !== 'publie' && !relie(r) && !r.termine;
     const l = ranger(R.l.filter(dans), R.ordre.l), seules = fin ? finisTries() : [];
-    $('#suNb').textContent = String(R.l.filter(r => r.statut !== 'publie' && !relie(r)).length).padStart(2, '0');
+    $('#suNb').textContent = String(R.l.filter(r => r.statut !== 'publie' && !relie(r) && !r.termine).length).padStart(2, '0');
     $('#suPub').textContent = String(R.l.filter(r => r.statut === 'publie').length).padStart(2, '0');
     if (R.ouvert && !l.some(r => r.id === R.ouvert)) R.ouvert = null;
     const choisi = l.find(r => r.id === R.ouvert);
     $('#suListe').innerHTML = l.length || seules.length
       ? `<div class="su-affs">${seules.map(afficheFini).join('')}${l.map(affiche).join('')}</div>${choisi ? carte(choisi) : ''}`
-      : `<span class="nt" style="padding:20px">${fin ? 'Aucun reel fini pour l\'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC), puis dis de quel reel il s\'agit.' : R.filtre === 'publie' ? 'Aucun reel publié pour l\'instant.' : 'Aucun reel. Crée-en un à droite, ou reprends ceux des fiches de tournage.'}</span>`;
+      : `<span class="nt" style="padding:20px">${fin ? 'Aucun reel fini pour l\'instant. « + Reel fini » en haut à droite : choisis la vidéo dans Médias (Drive ou ce PC), puis dis de quel reel il s\'agit.' : R.filtre === 'finis' ? 'Aucun reel fini. Glisse une carte sur l\'onglet « Finis » (ou clic droit › Mettre dans Finis).' : R.filtre === 'publie' ? 'Aucun reel publié pour l\'instant.' : 'Aucun reel. Crée-en un à droite, ou reprends ceux des fiches de tournage.'}</span>`;
     brancher(); brancherFinis(); lectureForm();
   }
 
@@ -278,6 +278,17 @@ BK.module('suivi', function (page) {
     if (seule) { R.finis = R.finis.filter(y => y !== seule); try { await BK.db.supprimer('reelsfinis', seule.id, { sansAnnuler: true }); } catch (e) {} }
     if (ETAPES.findIndex(e => e.k === (r.statut || 'idee')) < ETAPES.findIndex(e => e.k === 'monte')) await etape(r, 'monte'); else await BK.db.ecrire('reels', r);
   }
+  // ranger un reel dans une page : glissé sur son onglet, ou par le clic droit
+  async function envoyer(r, ou) { if (!r) return;
+    const relie = r.fini && r.fini.fid, rang = k => ETAPES.findIndex(e => e.k === k), ici = rang(r.statut || 'idee');
+    if (ou === 'encours' && relie) return msg('Ce reel a sa vidéo finie : délie-la d\'abord');
+    if (ou === 'finis') r.termine = true; else if (ou !== 'publie') delete r.termine;
+    if (ou === 'publie') await etape(r, 'publie');
+    else if (r.statut === 'publie' || (ou === 'finis' && ici < rang('monte'))) await etape(r, 'monte');
+    else await BK.db.ecrire('reels', r);
+    rendre(); msg('« ' + nomCourt(r) + ' » → ' + { finis: 'Finis', publie: 'Publiés', edited: 'Edited', encours: 'En cours' }[ou]);
+    if (ou === 'edited' && !relie) videoPour(r);
+  }
   async function delier(r) {
     const f = r.fini; if (!f) return; delete r.fini; await BK.db.ecrire('reels', r);
     if (f.fid && !R.finis.some(y => y.fid === f.fid)) R.finis.push(await BK.db.ecrire('reelsfinis', { ...f }, { sansAnnuler: true }));     // la vidéo n'est pas perdue : elle revient « à relier »
@@ -311,6 +322,10 @@ BK.module('suivi', function (page) {
       relie ? ['▶ Lire la vidéo', () => lireFini(r.id)] : ['🎬 + Vidéo finie', () => videoPour(r)],
       relie ? ['↗ Ouvrir dans le Drive', () => BK.ouvrirLien(lienDrive(r.fini))] : ['🖼 Changer l\'image', () => clic('[data-affiche]')],
       relie ? ['Délier la vidéo', () => demanderDelier(r)] : 0,
+      null,
+      r.statut !== 'publie' && !r.termine ? ['✅ Mettre dans Finis', () => envoyer(r, 'finis')] : 0,
+      r.termine && r.statut !== 'publie' ? ['↩ Sortir de Finis', () => envoyer(r, relie ? 'edited' : 'encours')] : 0,
+      r.statut !== 'publie' ? ['🚀 Mettre dans Publiés', () => envoyer(r, 'publie')] : 0,
       null,
       ['✕ Supprimer le reel', () => supprimerReel(r), 'danger'],
     ];
@@ -431,7 +446,7 @@ BK.module('suivi', function (page) {
   // ce qu'on peut lire depuis l'écran affiché : les vidéos « à relier » puis les reels reliés, dans l'ordre des cartes (← → passent de l'une à l'autre)
   function films() {
     const fin = R.filtre === 'edited', relie = r => !!(r.fini && r.fini.fid);
-    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : fin ? r.statut !== 'publie' : false;
+    const dans = r => R.filtre === 'tout' ? true : R.filtre === 'publie' ? r.statut === 'publie' : R.filtre === 'finis' ? r.termine && r.statut !== 'publie' : fin ? !r.termine && r.statut !== 'publie' : false;
     return [...(fin ? finisTries().map(x => ({ ...x })) : []), ...ranger(R.l.filter(r => relie(r) && dans(r)), R.ordre.l).map(r => ({ ...r.fini, id: r.id, titre: nomCourt(r) }))];
   }
   function lireFini(id) {
@@ -745,6 +760,12 @@ BK.module('suivi', function (page) {
     msg(n ? n + ' reel(s) repris des tournages' : 'Rien de nouveau dans les fiches de tournage'); rendre();
   };
   $$('#suFiltre button').forEach(b => b.onclick = () => { R.filtre = b.dataset.f; BK.regler('suivi.filtre', R.filtre); rendre(); });
+  // glisser une carte sur un onglet : le reel va dans cette page
+  $$('#suFiltre button').forEach(b => { const ok = () => R.tire && R.tire.quoi === 'l' && b.dataset.f !== 'tout' && b.dataset.f !== R.filtre;
+    b.addEventListener('dragover', e => { if (!ok()) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('depot'); });
+    b.addEventListener('dragleave', () => b.classList.remove('depot'));
+    b.addEventListener('drop', e => { b.classList.remove('depot'); if (!ok()) return; e.preventDefault(); e.stopPropagation();
+      const t = R.tire; R.tire = null; envoyer(R.l.find(r => r.id === t.id), b.dataset.f); }); });
   (BK.surOuvrir = BK.surOuvrir || {}).suivi = charger;
   charger();
 });

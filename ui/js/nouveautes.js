@@ -3,6 +3,10 @@
 // Pour une nouvelle version : ajouter un bloc EN HAUT de la liste. Une ligne courte par point : « Onglet : ce qui change. »
 // =====================================================================
 BK.NOUVEAUTES = [
+  { v: '0.9.170', titre: 'Reels : la page Finis', l: [
+    ['✅', 'Reels : nouvelle page « Finis » pour les reels terminés, pas encore publiés.'],
+    ['✋', 'Glisse une carte sur un onglet (Finis, Publiés, Edited) pour l\'y ranger. Aussi par clic droit (appui long sur téléphone).'],
+  ] },
   { v: '0.9.169', titre: 'Nouveau morceau : on peut écrire', l: [
     ['✏️', 'Bibliothèque › Nouveau morceau : le champ du nom laisse de nouveau écrire (les lettres étaient bloquées).'],
   ] },
